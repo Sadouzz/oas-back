@@ -509,6 +509,7 @@ def _validate_target_schema(cursor: Any) -> None:
         for (table, column), (_, nullable, column_default, identity, generated) in metadata.items()
         if table in DESTINATION_TABLES
         and column not in INSERT_COLUMNS[table]
+        and not (table == "pieces_detachees" and column == "type_piece")
         and not nullable
         and column_default is None
         and identity != "YES"
@@ -657,6 +658,10 @@ def _rows_for_target_schema(table: str, rows: list[tuple[Any, ...]], target_colu
     source_indexes = PIECE_ROW_INDEX if table == "pieces_detachees" else {
         column: index for index, column in enumerate(INSERT_COLUMNS[table])
     }
+    if table == "pieces_detachees" and "type_piece" in target_columns[table]:
+        # Older OAS deployments keep the former discriminator alongside type.
+        columns.append("type_piece")
+        source_indexes = {**source_indexes, "type_piece": source_indexes["type"]}
     mapped_rows = [tuple(row[source_indexes[column]] for column in columns) for row in rows]
     return columns, mapped_rows
 
