@@ -84,7 +84,7 @@ def main():
             raise MigrationInputError("Base inattendue ou en réplication.")
         required = ("garages", "users", "bons_de_commande", "fournisseurs")
         visible = connection.execute(
-            "SELECT table_schema, array_agg(table_name ORDER BY table_name) "
+            "SELECT table_schema, array_agg(table_name::text ORDER BY table_name) "
             "FROM information_schema.tables WHERE table_name = ANY(%s) "
             "GROUP BY table_schema ORDER BY table_schema", (list(required),)
         ).fetchall()
