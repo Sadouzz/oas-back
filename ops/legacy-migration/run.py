@@ -92,6 +92,16 @@ def main():
         if len(choices) != 1 or not re.fullmatch(r"[a-z_][a-z0-9_]*", choices[0]):
             found = set().union(*(set(tables) for _, tables in visible))
             missing = ", ".join(sorted(set(required) - found)) or "aucune"
+            catalog = connection.execute(
+                "SELECT count(*) FILTER (WHERE c.relname = ANY(%s)), "
+                "count(*) FILTER (WHERE c.relname = ANY(%s) AND has_schema_privilege(n.oid, 'USAGE')),"
+                "count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE c.relkind IN ('r','p') AND n.nspname NOT LIKE 'pg_%%' "
+                "AND n.nspname <> 'information_schema'", (list(required), list(required))
+            ).fetchone()
+            print(f"Diagnostic PostgreSQL : {catalog[2]} tables métier au catalogue, "
+                  f"{catalog[0]} noms OAS attendus dont {catalog[1]} dans des schémas accessibles.",
+                  flush=True)
             raise MigrationInputError(
                 f"Schéma OAS introuvable ou ambigu. Tables attendues absentes : {missing}. "
                 f"Schémas complets trouvés : {len(choices)}."
