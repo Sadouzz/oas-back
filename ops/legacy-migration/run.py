@@ -166,6 +166,14 @@ def main():
             message = path.read_text(encoding="utf-8", errors="replace")[-8192:]
             indication = re.search(r"ERREUR: transfert annulé \(([A-Za-z]+)\)", message)
             cause = f" ({indication[1]})" if indication else ""
+            schema_errors = (
+                "Tables cibles absentes", "Colonnes requises absentes", "Schéma cible incomplet",
+                "Type PostgreSQL incompatible", "Colonnes cibles obligatoires", "Clé primaire id",
+                "Contrainte UNIQUE absente", "Clés étrangères cibles absentes", "Séquence/identity absente",
+            )
+            for line in message.splitlines():
+                if any(line.startswith("ERREUR: " + prefix) for prefix in schema_errors):
+                    print(line, file=sys.stderr, flush=True)
             print(f"Échec : {log}{cause}, code {exc.returncode}. Dossier privé : {directory.name}",
                   file=sys.stderr, flush=True)
             raise
