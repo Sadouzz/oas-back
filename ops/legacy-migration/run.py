@@ -73,7 +73,7 @@ def main():
     directory = root / f"{mode}-{stamp}"
     directory.mkdir(mode=0o700)
     dump = directory / "legacy.sql"
-    os.environ["OAS_PG_DSN"] = dsn
+
     print("Contrôle de la cible et du schéma", flush=True)
     with psycopg.connect(dsn) as connection:
         connection.execute("SET TRANSACTION READ ONLY")
@@ -82,6 +82,22 @@ def main():
         ).fetchone()
         if database != expected or recovery:
             raise MigrationInputError("Base inattendue ou en réplication.")
+        required = ("garages", "users", "bons_de_commande", "fournisseurs")
+        visible = connection.execute(
+            "SELECT table_schema, array_agg(table_name ORDER BY table_name) "
+            "FROM information_schema.tables WHERE table_name = ANY(%s) "
+            "GROUP BY table_schema ORDER BY table_schema", (list(required),)
+        ).fetchall()
+        choices = [schema for schema, tables in visible if set(tables) == set(required)]
+        if len(choices) != 1 or not re.fullmatch(r"[a-z_][a-z0-9_]*", choices[0]):
+            found = set().union(*(set(tables) for _, tables in visible))
+            missing = ", ".join(sorted(set(required) - found)) or "aucune"
+            raise MigrationInputError(
+                f"Schéma OAS introuvable ou ambigu. Tables attendues absentes : {missing}. "
+                f"Schémas complets trouvés : {len(choices)}."
+            )
+        schema = choices[0]
+        connection.execute("SELECT set_config('search_path', %s, true)", (schema,))
         if not connection.execute("SELECT 1 FROM garages WHERE id = %s", (garage_id,)).fetchone():
             raise MigrationInputError("Garage absent.")
         supplier_fk = connection.execute(
@@ -92,12 +108,15 @@ def main():
         ).fetchall()
         repair_supplier_fk = supplier_fk != [(True,)]
         if repair_supplier_fk:
-            if supplier_fk != [(False,)] or connection.execute(
+            if schema != "public" or supplier_fk != [(False,)] or connection.execute(
                 "SELECT 1 FROM bons_de_commande WHERE fournisseur_id IS NOT NULL LIMIT 1"
             ).fetchone():
                 raise MigrationInputError("Clé fournisseur ancienne et commandes liées : correction manuelle nécessaire.")
             print("Clé fournisseur ancienne. Le correctif sera appliqué pendant l’import.", flush=True)
 
+    dsn = make_conninfo(dsn, options=f"-csearch_path={schema}")
+    os.environ["OAS_PG_DSN"] = dsn
+    print("Schéma OAS identifié et garage 1 confirmé", flush=True)
     print("Déchiffrement et vérification du dump historique", flush=True)
     with dump.open("xb") as target:
         subprocess.run(
