@@ -1314,6 +1314,11 @@ def _financial_stage(cursor: Any, garage: int, stage: str, extra: dict, apply: b
         for row in extra[table]:
             index.setdefault(row[pk], []).append(row)
     previous = registry[source]
+    cursor.execute(
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND table_name = %s", (target,)
+    )
+    target_columns = {column for (column,) in cursor.fetchall()}
     accepted, rejected, settled = [], [], []
     for row in extra[source]:
         ident = row[pk]
@@ -1349,7 +1354,7 @@ def _financial_stage(cursor: Any, garage: int, stage: str, extra: dict, apply: b
                 values["montant_remise_client"] = 0
             if stage == "proformas":
                 values["visible_client"] = False
-            if stage == "notes-prix":
+            if stage == "notes-prix" and "montant_timbre_paye" in target_columns:
                 values["montant_timbre_paye"] = 0
             if stage in ("factures", "notes-prix"):
                 if _text(row.get("payee" + suffix)) != "payee":
