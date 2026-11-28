@@ -102,6 +102,17 @@ def main():
             print(f"Diagnostic PostgreSQL : {catalog[2]} tables métier au catalogue, "
                   f"{catalog[0]} noms OAS attendus dont {catalog[1]} dans des schémas accessibles.",
                   flush=True)
+            access = connection.execute(
+                "SELECT c.relname::text, has_table_privilege(c.oid, 'SELECT'), "
+                "has_table_privilege(c.oid, 'INSERT') FROM pg_class c "
+                "WHERE c.relname = ANY(%s) AND c.relkind IN ('r','p')",
+                (list(required),)
+            ).fetchall()
+            for name in required:
+                matches = [row for row in access if row[0] == name]
+                print(f"Table {name} : présentes={len(matches)}, "
+                      f"lecture={sum(row[1] for row in matches)}, "
+                      f"insertion={sum(row[2] for row in matches)}.", flush=True)
             raise MigrationInputError(
                 f"Schéma OAS introuvable ou ambigu. Tables attendues absentes : {missing}. "
                 f"Schémas complets trouvés : {len(choices)}."
