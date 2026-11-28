@@ -129,10 +129,16 @@ def main():
         ).fetchall()
         repair_supplier_fk = supplier_fk != [(True,)]
         if repair_supplier_fk:
-            if schema != "public" or supplier_fk != [(False,)] or connection.execute(
-                "SELECT 1 FROM bons_de_commande WHERE fournisseur_id IS NOT NULL LIMIT 1"
-            ).fetchone():
-                raise MigrationInputError("Clé fournisseur ancienne et commandes liées : correction manuelle nécessaire.")
+            linked = connection.execute(
+                "SELECT count(*), count(DISTINCT fournisseur_id) "
+                "FROM bons_de_commande WHERE fournisseur_id IS NOT NULL"
+            ).fetchone()
+            new_suppliers = connection.execute("SELECT count(*) FROM fournisseurs").fetchone()[0]
+            print(f"Contrôle fournisseurs : {linked[0]} bons liés, {linked[1]} fournisseurs "
+                  f"référencés, {new_suppliers} fiches dans fournisseurs, "
+                  f"{len(supplier_fk)} contraintes détectées.", flush=True)
+            if schema != "public" or supplier_fk != [(False,)] or linked[0]:
+                raise MigrationInputError("La clé fournisseur ne peut pas être corrigée sans vérifier les liens existants.")
             print("Clé fournisseur ancienne. Le correctif sera appliqué pendant l’import.", flush=True)
 
     dsn = make_conninfo(dsn, options=f"-csearch_path={schema}")
