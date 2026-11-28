@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from migrate_legacy_mysql_dump import DOCUMENT_STAGES, REFERENCE_STAGES
@@ -122,24 +123,22 @@ def main():
         if not connection.execute("SELECT 1 FROM garages WHERE id = %s", (garage_id,)).fetchone():
             raise MigrationInputError("Garage absent.")
         supplier_fk = connection.execute(
-            "SELECT confrelid = 'fournisseurs'::regclass FROM pg_constraint "
+            "SELECT conname::text, confrelid = 'fournisseurs'::regclass, "
+            "confrelid = to_regclass('fournisseur') FROM pg_constraint "
             "WHERE conrelid = 'bons_de_commande'::regclass AND contype = 'f' "
             "AND conkey = ARRAY[(SELECT attnum FROM pg_attribute "
             "WHERE attrelid = 'bons_de_commande'::regclass AND attname = 'fournisseur_id')]"
         ).fetchall()
-        repair_supplier_fk = supplier_fk != [(True,)]
-        if repair_supplier_fk:
-            linked = connection.execute(
-                "SELECT count(*), count(DISTINCT fournisseur_id) "
-                "FROM bons_de_commande WHERE fournisseur_id IS NOT NULL"
-            ).fetchone()
-            new_suppliers = connection.execute("SELECT count(*) FROM fournisseurs").fetchone()[0]
-            print(f"Contrôle fournisseurs : {linked[0]} bons liés, {linked[1]} fournisseurs "
-                  f"référencés, {new_suppliers} fiches dans fournisseurs, "
-                  f"{len(supplier_fk)} contraintes détectées.", flush=True)
-            if schema != "public" or supplier_fk != [(False,)] or linked[0]:
-                raise MigrationInputError("La clé fournisseur ne peut pas être corrigée sans vérifier les liens existants.")
-            print("Clé fournisseur ancienne. Le correctif sera appliqué pendant l’import.", flush=True)
+        legacy = [name for name, _, old in supplier_fk if old]
+        current = [name for name, new, _ in supplier_fk if new]
+        if len(legacy) + len(current) != len(supplier_fk) or len(current) > 1 or not supplier_fk:
+            raise MigrationInputError("Contraintes fournisseur inattendues.")
+        if legacy:
+            if connection.execute(
+                "SELECT 1 FROM bons_de_commande WHERE fournisseur_id IS NOT NULL LIMIT 1"
+            ).fetchone():
+                raise MigrationInputError("La clé fournisseur ancienne est utilisée par des bons existants.")
+            print("La contrainte fournisseur héritée sera retirée pendant l’import.", flush=True)
 
     dsn = make_conninfo(dsn, options=f"-csearch_path={schema}")
     os.environ["OAS_PG_DSN"] = dsn
@@ -188,10 +187,22 @@ def main():
     run(["pg_dump", "--dbname", make_conninfo(**options), "-Fc", "-f", str(backup)],
         "sauvegarde.log", pg_env)
     run(["pg_restore", "--list", str(backup)], "inventaire-sauvegarde.log")
-    if repair_supplier_fk:
+    if legacy:
         print("Correction de la clé fournisseur", flush=True)
-        with psycopg.connect(dsn, autocommit=True) as connection:
-            connection.execute(Path("/migration/supplier-fk.sql").read_text())
+        with psycopg.connect(dsn) as connection:
+            connection.execute("LOCK TABLE bons_de_commande IN ACCESS EXCLUSIVE MODE")
+            if connection.execute(
+                "SELECT 1 FROM bons_de_commande WHERE fournisseur_id IS NOT NULL LIMIT 1"
+            ).fetchone():
+                raise MigrationInputError("Un bon a été lié à un fournisseur depuis le contrôle.")
+            for name in legacy:
+                connection.execute(sql.SQL("ALTER TABLE bons_de_commande DROP CONSTRAINT {}")
+                                   .format(sql.Identifier(name)))
+            if not current:
+                connection.execute(
+                    "ALTER TABLE bons_de_commande ADD CONSTRAINT fk_bons_de_commande_fournisseurs "
+                    "FOREIGN KEY (fournisseur_id) REFERENCES fournisseurs(id)"
+                )
     stages = [*REFERENCE_STAGES, *DOCUMENT_STAGES]
     for stage in stages:
         print(f"Exécution du lot {stage}", flush=True)
