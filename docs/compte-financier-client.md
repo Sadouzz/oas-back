@@ -1,4 +1,4 @@
-Auteur : Codex | Date : 2026-10-26 | Action : documenter la séparation du compte entreprise, de la remise et du solde prépayé
+Auteur : Codex | Date : 2026-12-02 | Action : documenter les deux parcours d’utilisation du solde prépayé
 
 # Compte financier client
 
@@ -32,7 +32,7 @@ La réservation créée depuis l'espace client est refusée côté serveur lorsq
 - `PUT /api/clients/{id}/remise` : configure la remise individuelle de 0 à 100 %; réservé à MASTER et SUPER_AGENT.
 - `GET /api/clients/{id}/portefeuille-prepaye` : renvoie le solde et les 100 derniers mouvements dans le garage courant.
 - `POST /api/clients/{id}/portefeuille-prepaye/alimentations` : enregistre un versement dans le garage courant et ajoute une ligne d'audit.
-- `POST /api/recus/payer` avec `methodePaiement=SOLDE_PREPAYE` : paie explicitement tout ou partie d'une facture et débite le portefeuille du garage de cette facture.
+- `POST /api/recus/{id}/versements` avec `modePaiement=SOLDE_PREPAYE` : paie explicitement tout ou partie des factures impayées du client, des plus anciennes aux plus récentes, et débite le portefeuille du garage de chaque facture (voir `recu-client.md`).
 - `POST /api/notes-de-prix/{id}/paiements` avec `{ montant, modePaiement }` : enregistre une tranche, met à jour le reste à payer et, si `modePaiement=SOLDE_PREPAYE`, débite le portefeuille du garage.
 - `GET /api/notes-de-prix/{id}/paiements` : renvoie les tranches de paiement détaillées de la note, de la plus récente à la plus ancienne.
 - `DELETE /api/clients/{id}/compte-financier` : désactive le compte sans effacer l'historique ni les conditions d'échéance.

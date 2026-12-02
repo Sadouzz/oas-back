@@ -4,9 +4,9 @@ import jakarta.persistence.*;
 import lombok.*;
 import sn.oas.facturation.features.client.data.enums.TypeMouvementPortefeuille;
 import sn.oas.facturation.features.facture.data.entity.Facture;
-import sn.oas.facturation.features.recu.data.entity.Recu;
 import sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix;
 import sn.oas.facturation.features.noteDePrix.data.entity.PaiementNoteDePrix;
+import sn.oas.facturation.features.recu.data.entity.RecuFacture;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -44,7 +44,7 @@ public class MouvementPortefeuilleClient {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recu_id", updatable = false)
-    private Recu recu;
+    private RecuFacture recu;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "note_de_prix_id", updatable = false)

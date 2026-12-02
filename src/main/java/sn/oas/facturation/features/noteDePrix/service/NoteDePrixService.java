@@ -14,6 +14,9 @@ public interface NoteDePrixService {
     PaiementNoteDePrixResponse enregistrerPaiement(Long id, PaiementNoteDePrixRequest request);
     List<PaiementNoteDePrixResponse> getPaiements(Long id);
     NoteDePrix getNoteDePrix(Long id);
+
+    /** Valide une note de prix entièrement payée (une seule fois). */
+    NoteDePrix valider(Long id);
     List<NoteDePrix> getAllNotesDePrix();
     Page<NoteDePrix> getAllNotesDePrix(int page, int size);
     Page<NoteDePrix> getAllFiltered(
