@@ -286,11 +286,10 @@ public class RecuServiceImpl implements RecuService {
         Facture facture = factureRepository.findByIdForPaiement(factureId)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
         BigDecimal paye = facture.getMontantPaye() == null ? BigDecimal.ZERO : facture.getMontantPaye();
+        BigDecimal resteActuel = DocumentRecuDto.reste(facture.getResteAPayer(), facture.getMontantTotal(), paye);
         BigDecimal nouveauPaye = paye.subtract(ligne.getMontant()).max(BigDecimal.ZERO);
         facture.setMontantPaye(nouveauPaye);
-        if (facture.getMontantTotal() != null) {
-            facture.setResteAPayer(facture.getMontantTotal().subtract(nouveauPaye));
-        }
+        facture.setResteAPayer(resteActuel.add(ligne.getMontant()));
         facture.setStatutPaiement(nouveauPaye.signum() == 0 ? StatutPaiement.NON_PAYE : StatutPaiement.PARTIEL);
         factureRepository.save(facture);
 
@@ -313,9 +312,10 @@ public class RecuServiceImpl implements RecuService {
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteId));
         BigDecimal total = note.getMontantTotal() == null ? BigDecimal.ZERO : note.getMontantTotal();
         BigDecimal paye = note.getMontantPaye() == null ? BigDecimal.ZERO : note.getMontantPaye();
+        BigDecimal resteActuel = DocumentRecuDto.reste(note.getResteAPayer(), total, paye);
         BigDecimal nouveauPaye = paye.subtract(part).max(BigDecimal.ZERO);
         note.setMontantPaye(nouveauPaye);
-        note.setResteAPayer(total.subtract(nouveauPaye).max(BigDecimal.ZERO));
+        note.setResteAPayer(resteActuel.add(part));
         note.setStatutPaiement(nouveauPaye.signum() == 0 ? StatutPaiement.NON_PAYE : StatutPaiement.PARTIEL);
         noteDePrixRepository.save(note);
     }
@@ -364,7 +364,7 @@ public class RecuServiceImpl implements RecuService {
         }
 
         facture.setMontantPaye(montantPayeActuel.add(montant));
-        facture.setResteAPayer(facture.getMontantTotal().subtract(facture.getMontantPaye()));
+        facture.setResteAPayer(resteAPayer.subtract(montant).max(BigDecimal.ZERO));
         boolean vehicleReadyForDelivery = false;
 
         if (facture.getResteAPayer().compareTo(BigDecimal.ZERO) <= 0) {
@@ -416,7 +416,7 @@ public class RecuServiceImpl implements RecuService {
                     + note.getNumero() + " (" + reste.toPlainString() + ").");
         }
         BigDecimal nouveauPaye = paye.add(part);
-        BigDecimal nouveauReste = total.subtract(nouveauPaye).max(BigDecimal.ZERO);
+        BigDecimal nouveauReste = reste.subtract(part).max(BigDecimal.ZERO);
         note.setMontantPaye(nouveauPaye);
         note.setResteAPayer(nouveauReste);
         note.setStatutPaiement(nouveauReste.compareTo(BigDecimal.ZERO) == 0 ? StatutPaiement.PAYE : StatutPaiement.PARTIEL);

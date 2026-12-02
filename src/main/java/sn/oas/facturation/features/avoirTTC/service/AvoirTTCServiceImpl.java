@@ -4,16 +4,16 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
-import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
-import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.avoirTTC.data.entity.AvoirTTC;
 import sn.oas.facturation.features.avoirTTC.dto.AvoirTTCCreateRequest;
 import sn.oas.facturation.features.avoirTTC.repository.AvoirTTCRepository;
@@ -21,30 +21,35 @@ import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.facturation.data.entity.LigneFacturationMainDoeuvre;
 import sn.oas.facturation.features.facturation.data.entity.LigneFacturationPiece;
 import sn.oas.facturation.features.facturation.data.enums.StatutFacturation;
-import sn.oas.facturation.features.facturation.dto.LigneFacturationMainDoeuvreRequest;
-import sn.oas.facturation.features.facturation.dto.LigneFacturationPieceRequest;
+import sn.oas.facturation.features.facturation.dto.AvoirUpdateRequest;
+import sn.oas.facturation.features.facturation.dto.DocumentRetournableResponseDto;
+import sn.oas.facturation.features.facturation.service.AvoirRetourSupport;
+import sn.oas.facturation.features.facture.data.entity.Facture;
+import sn.oas.facturation.features.facture.data.enums.StatutPaiement;
+import sn.oas.facturation.features.facture.repository.FactureRepository;
+import sn.oas.facturation.features.fiscal.service.FiscalConfigurationService;
 import sn.oas.facturation.features.garage.data.entity.Garage;
 import sn.oas.facturation.features.garage.repository.GarageRepository;
-import sn.oas.facturation.features.main_doeuvre.data.entity.MainDoeuvre;
-import sn.oas.facturation.features.main_doeuvre.repository.MainDoeuvreRepository;
-import sn.oas.facturation.features.piecedetache.data.entity.PDP;
-import sn.oas.facturation.features.piecedetache.data.entity.PieceDetache;
-import sn.oas.facturation.features.piecedetache.data.entity.PieceMouvement;
-import sn.oas.facturation.features.piecedetache.data.enums.TypeMouvement;
-import sn.oas.facturation.features.piecedetache.repository.PieceDetacheRepository;
-import sn.oas.facturation.features.piecedetache.repository.PieceMouvementRepository;
+import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
+import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
+import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
+import sn.oas.facturation.features.recu.dto.DocumentRecuDto;
 import sn.oas.facturation.features.user.data.entity.Agent;
 import sn.oas.facturation.features.user.data.entity.User;
+import sn.oas.facturation.features.user.repository.UserRepository;
+import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
+import sn.oas.facturation.shared.OrdreAffichageLignes;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
-import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
-import sn.oas.facturation.features.vehicule.repository.VehiculeRepository;
+import sn.oas.facturation.shared.exception.BadRequestException;
+import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
-import java.util.ArrayList;
+import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -52,15 +57,13 @@ import java.util.List;
 public class AvoirTTCServiceImpl implements AvoirTTCService {
 
     private final AvoirTTCRepository avoirTTCRepository;
+    private final FactureRepository factureRepository;
     private final UserRepository userRepository;
-    private final VehiculeRepository vehiculeRepository;
-    private final PieceDetacheRepository pieceDetacheRepository;
-    private final PieceMouvementRepository pieceMouvementRepository;
-    private final MainDoeuvreRepository mainDoeuvreRepository;
     private final GarageRepository garageRepository;
     private final DocumentNumberGeneratorService documentNumberGeneratorService;
-    private final sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService htmlToPdfService;
-    private final sn.oas.facturation.features.fiscal.service.FiscalConfigurationService fiscalConfigurationService;
+    private final HtmlToPdfService htmlToPdfService;
+    private final FiscalConfigurationService fiscalConfigurationService;
+    private final AvoirRetourSupport avoirRetourSupport;
 
     private Agent getAgentConnecte() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -68,7 +71,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
             User user = userRepository.findByUsername(auth.getName())
                     .or(() -> userRepository.findByEmail(auth.getName()))
                     .orElse(null);
-            return (user instanceof Agent) ? (Agent) user : null;
+            return (user instanceof Agent agent) ? agent : null;
         }
         return null;
     }
@@ -77,8 +80,8 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
         if (agent != null && agent.getGarage() != null) {
             return agent.getGarage();
         }
-        org.springframework.web.context.request.ServletRequestAttributes attributes = 
-                (org.springframework.web.context.request.ServletRequestAttributes) org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        var attributes = (org.springframework.web.context.request.ServletRequestAttributes)
+                org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         if (attributes != null) {
             String garageIdHeader = attributes.getRequest().getHeader("X-Garage-ID");
             if (garageIdHeader != null && !garageIdHeader.isEmpty()) {
@@ -96,36 +99,37 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     @Override
     @Transactional
     public AvoirTTC create(AvoirTTCCreateRequest request) {
-        Client client = null;
-        if (request.getClientId() != null) {
-            client = (Client) userRepository.findById(request.getClientId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Client introuvable avec l'id : " + request.getClientId()));
+        if (request == null || request.getFactureId() == null) {
+            throw new BadRequestException("L'identifiant de la facture d'origine est obligatoire pour créer un avoir TTC.");
         }
 
-        Vehicule vehicule = null;
-        if (request.getVehiculeId() != null) {
-            vehicule = vehiculeRepository.findById(request.getVehiculeId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Véhicule introuvable avec l'id : " + request.getVehiculeId()));
-            sn.oas.facturation.features.vehicule.service.VehiculeActivationPolicy.requireActive(vehicule);
+        Facture facture = factureRepository.findByIdForPaiement(request.getFactureId())
+                .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + request.getFactureId()));
+        if (facture.getStatut() == StatutFacturation.ANNULEE) {
+            throw new BadRequestException("Impossible de créer un avoir sur une facture annulée.");
         }
 
         Agent agent = getAgentConnecte();
-        Garage garage = getGarageConnecte(agent);
-        String numero = documentNumberGeneratorService.generateNextNumber(garage, DocumentType.AT);
+        Garage garage = facture.getGarage() != null ? facture.getGarage() : getGarageConnecte(agent);
+        Client client = avoirRetourSupport.resolveClient(facture);
+        Vehicule vehicule = avoirRetourSupport.resolveVehicule(facture);
+        Double kilometrage = request.getKilometrage() != null
+                ? request.getKilometrage()
+                : (facture.getKilometrage() != null ? facture.getKilometrage() : 0.0);
 
-        BigDecimal montantHT = BigDecimal.ZERO;
-        List<LigneFacturationPiece> lignesPieces = new ArrayList<>();
-        List<LigneFacturationMainDoeuvre> lignesMainDoeuvre = new ArrayList<>();
+        String numero = documentNumberGeneratorService.generateNextNumber(garage, DocumentType.AT);
+        List<AvoirTTC> avoirsExistants = avoirTTCRepository.findByFactureIdOrderByDateCreationDesc(facture.getId());
 
         AvoirTTC avoirTTC = AvoirTTC.builder()
                 .numero(numero)
+                .facture(facture)
                 .client(client)
                 .vehicule(vehicule)
+                .ordreReparation(facture.getOrdreReparation())
+                .bonDeCommande(facture.getBonDeCommande())
                 .agent(agent)
                 .garage(garage)
-                .kilometrage(request.getKilometrage() != null ? request.getKilometrage() : 0.0)
+                .kilometrage(kilometrage)
                 .remarque(request.getRemarque())
                 .statut(StatutFacturation.ACCEPTE)
                 .montantTotal(BigDecimal.ZERO)
@@ -135,124 +139,183 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
                 .montantTTC(BigDecimal.ZERO)
                 .build();
 
-        if (request.getLignesPieces() != null) {
-            for (LigneFacturationPieceRequest lpReq : request.getLignesPieces()) {
-                PDP pdp = null;
-                String designationPds = lpReq.getDesignationPds();
-                boolean isCustom = Boolean.TRUE.equals(lpReq.getIsCustom()) || lpReq.getPieceId() == null;
+        var lignesCalculees = avoirRetourSupport.preparerEtAppliquerLignesRetour(
+                facture,
+                avoirTTC,
+                "Avoir TTC",
+                agent,
+                vehicule,
+                avoirsExistants,
+                request.getLignesPieces(),
+                request.getLignesMainDoeuvres());
 
-                if (lpReq.getPieceId() != null) {
-                    PieceDetache pd = pieceDetacheRepository.findById(lpReq.getPieceId()).orElse(null);
-                    if (pd instanceof PDP p) {
-                        pdp = p;
-                        if (designationPds == null || designationPds.isBlank()) {
-                            designationPds = pdp.getDesignation();
-                        }
-                    }
-                }
+        appliquerMontants(avoirTTC, facture, lignesCalculees);
+        avoirTTC.setLignesFacturationPieces(lignesCalculees.lignesPieces());
+        avoirTTC.setLignesFacturationMainDoeuvres(lignesCalculees.lignesMainDoeuvres());
 
-                int quantite = lpReq.getQuantite() != null ? lpReq.getQuantite() : 1;
-                int prix = lpReq.getPrix() != null ? lpReq.getPrix() : 0;
-
-                LigneFacturationPiece lfp = LigneFacturationPiece.builder()
-                        .facturation(avoirTTC)
-                        .piece(pdp)
-                        .isCustom(isCustom)
-                        .designationPds(designationPds)
-                        .quantite(quantite)
-                        .prix(prix)
-                        .build();
-
-                lignesPieces.add(lfp);
-                montantHT = montantHT.add(BigDecimal.valueOf((long) quantite * prix));
-
-                // Mouvement de stock : Augmentation du stock magasin et stock réel (ENTRÉE)
-                if (pdp != null) {
-                    Double magasinAvant = pdp.getStockMagasin() != null ? pdp.getStockMagasin() : 0.0;
-                    Double atelierAvant = pdp.getStockAtelier() != null ? pdp.getStockAtelier() : 0.0;
-
-                    pdp.setStockMagasin(magasinAvant + quantite);
-                    pdp.setQteReelle(pdp.getStockMagasin() + pdp.getStockAtelier());
-                    pieceDetacheRepository.save(pdp);
-
-                    pieceMouvementRepository.save(PieceMouvement.builder()
-                            .type(TypeMouvement.ENTREE)
-                            .quantite((double) quantite)
-                            .stockMagasinAvant(magasinAvant)
-                            .stockAtelierAvant(atelierAvant)
-                            .stockMagasinApres(pdp.getStockMagasin())
-                            .stockAtelierApres(pdp.getStockAtelier())
-                            .stockReelApres(pdp.getQteReelle())
-                            .prenom(agent != null ? agent.getFirstName() : "")
-                            .nom(agent != null ? agent.getLastName() : "")
-                            .numDocument(numero)
-                            .typeDocument("Avoir TTC")
-                            .numeroSerie(pdp.getReference())
-                            .immatriculation(vehicule != null ? vehicule.getImmatriculation() : "")
-                            .motif("Retour pièce Avoir " + numero)
-                            .piece(pdp)
-                            .agent(agent)
-                            .garage(avoirTTC.getGarage())
-                            .build());
-                }
-            }
+        AvoirTTC saved = avoirTTCRepository.saveAndFlush(avoirTTC);
+        recalculerResteEtStatutFacture(facture);
+        if (client != null) {
+            avoirRetourSupport.synchroniserRecuEnCours(client.getId());
         }
+        return saved;
+    }
 
-        if (request.getLignesMainDoeuvres() != null) {
-            for (LigneFacturationMainDoeuvreRequest lmReq : request.getLignesMainDoeuvres()) {
-                MainDoeuvre md = null;
-                if (lmReq.getMainDoeuvreId() != null) {
-                    md = mainDoeuvreRepository.findById(lmReq.getMainDoeuvreId()).orElse(null);
-                }
+    /** Montants de l'avoir à partir des lignes retournées et des paramètres fiscaux de la facture d'origine. */
+    private void appliquerMontants(AvoirTTC avoir, Facture facture, AvoirRetourSupport.LignesRetourCalculees lignes) {
+        BigDecimal tauxRemiseClient = avoirRetourSupport.nz(facture.getTauxRemiseClient());
+        BigDecimal montantRemiseClient = lignes.piecesNet()
+                .multiply(tauxRemiseClient)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal montantHT = lignes.piecesNet()
+                .subtract(montantRemiseClient)
+                .add(lignes.mainDoeuvreNet());
 
-                int nbreHeure = lmReq.getNbreHeure() != null ? lmReq.getNbreHeure() : 1;
-                int tarifHoraire = lmReq.getTarifHoraire() != null ? lmReq.getTarifHoraire()
-                        : (md != null && md.getPrix() != null ? md.getPrix().intValue() : 0);
+        boolean tvaApplicable = facture.getTvaApplicable() != null
+                ? facture.getTvaApplicable()
+                : (facture.getMontantTVA() != null && facture.getMontantTVA().signum() > 0);
 
-                LigneFacturationMainDoeuvre lfm = LigneFacturationMainDoeuvre.builder()
-                        .facturation(avoirTTC)
-                        .mainDoeuvre(md)
-                        .nbreHeure(nbreHeure)
-                        .tarifHoraire(tarifHoraire)
-                        .build();
-
-                lignesMainDoeuvre.add(lfm);
-                montantHT = montantHT.add(BigDecimal.valueOf((long) nbreHeure * tarifHoraire));
-            }
-        }
-
-        boolean appliquerTVA = Boolean.TRUE.equals(request.getAppliquerTVA());
         BigDecimal montantTVA = BigDecimal.ZERO;
-        if (appliquerTVA) {
-            montantTVA = fiscalConfigurationService.calculateRate(montantHT, fiscalConfigurationService.getCurrent().getTvaRate());
+        if (tvaApplicable) {
+            if (facture.getMontantHT() != null && facture.getMontantHT().signum() > 0 && facture.getMontantTVA() != null) {
+                montantTVA = montantHT.multiply(facture.getMontantTVA())
+                        .divide(facture.getMontantHT(), 2, RoundingMode.HALF_UP);
+            } else {
+                montantTVA = fiscalConfigurationService.calculateRate(
+                        montantHT, fiscalConfigurationService.getCurrent().getTvaRate());
+            }
         }
 
         BigDecimal montantTimbre = BigDecimal.ZERO;
+        if (!tvaApplicable && facture.getMontantTimbre() != null && facture.getMontantTimbre().signum() > 0) {
+            if (facture.getTimbreFiscalRate() != null) {
+                montantTimbre = fiscalConfigurationService.calculateRate(montantHT, facture.getTimbreFiscalRate());
+            } else if (facture.getMontantHT() != null && facture.getMontantHT().signum() > 0) {
+                montantTimbre = montantHT.multiply(facture.getMontantTimbre())
+                        .divide(facture.getMontantHT(), 2, RoundingMode.HALF_UP);
+            }
+        }
+
         BigDecimal montantTTC = montantHT.add(montantTVA);
+        BigDecimal montantTotal = montantTTC.add(montantTimbre);
 
-        avoirTTC.setMontantHT(montantHT);
-        avoirTTC.setTvaApplicable(appliquerTVA);
-        avoirTTC.setMontantTVA(montantTVA);
-        avoirTTC.setMontantTimbre(montantTimbre);
-        avoirTTC.setMontantTTC(montantTTC);
-        avoirTTC.setMontantTotal(montantTTC);
-        avoirTTC.setLignesFacturationPieces(lignesPieces);
-        avoirTTC.setLignesFacturationMainDoeuvres(lignesMainDoeuvre);
+        avoir.setTauxRemiseClient(tauxRemiseClient);
+        avoir.setMontantRemiseClient(montantRemiseClient);
+        avoir.setMontantHT(montantHT);
+        avoir.setTvaApplicable(tvaApplicable);
+        avoir.setMontantTVA(montantTVA);
+        avoir.setMontantTimbre(montantTimbre);
+        avoir.setMontantTTC(montantTTC);
+        avoir.setMontantTotal(montantTotal);
+    }
 
-        return avoirTTCRepository.save(avoirTTC);
+    @Override
+    @Transactional
+    public AvoirTTC update(Long id, AvoirUpdateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Le contenu de la modification de l'avoir TTC est obligatoire.");
+        }
+        AvoirTTC avoir = avoirTTCRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
+        if (avoir.getStatut() == StatutFacturation.ANNULEE) {
+            throw new BadRequestException("Impossible de modifier un avoir annulé.");
+        }
+        if (avoir.getFacture() == null) {
+            throw new BadRequestException("L'avoir " + avoir.getNumero() + " n'est rattaché à aucune facture.");
+        }
+        Facture facture = factureRepository.findByIdForPaiement(avoir.getFacture().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + avoir.getFacture().getId()));
+        if (facture.getDateValidation() != null) {
+            throw new BadRequestException("Impossible de modifier un avoir rattaché à une facture déjà validée ("
+                    + facture.getNumero() + ").");
+        }
+
+        List<AvoirTTC> autresAvoirs = avoirTTCRepository.findByFactureIdOrderByDateCreationDesc(facture.getId())
+                .stream().filter(a -> !a.getId().equals(avoir.getId())).toList();
+
+        var lignesCalculees = avoirRetourSupport.modifierLignesRetour(
+                facture, avoir, "Avoir TTC", getAgentConnecte(), autresAvoirs,
+                request.getLignesPieces(), request.getLignesMainDoeuvres());
+
+        appliquerMontants(avoir, facture, lignesCalculees);
+        if (request.getKilometrage() != null) avoir.setKilometrage(request.getKilometrage());
+        if (request.getRemarque() != null) avoir.setRemarque(request.getRemarque());
+
+        AvoirTTC saved = avoirTTCRepository.saveAndFlush(avoir);
+        recalculerResteEtStatutFacture(facture);
+        Client client = avoirRetourSupport.resolveClient(facture);
+        if (client != null) {
+            avoirRetourSupport.synchroniserRecuEnCours(client.getId());
+        }
+        return saved;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvoirTTC> getByFactureId(Long factureId) {
+        if (!factureRepository.existsById(factureId)) {
+            throw new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId);
+        }
+        return avoirTTCRepository.findByFactureIdOrderByDateCreationDesc(factureId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DocumentRetournableResponseDto getLignesRetournables(Long factureId) {
+        return getLignesRetournables(factureId, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DocumentRetournableResponseDto getLignesRetournables(Long factureId, Long exclureAvoirId) {
+        Facture facture = factureRepository.findById(factureId)
+                .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
+        // En modification, l'avoir édité est exclu : ses quantités redeviennent disponibles.
+        List<AvoirTTC> avoirs = avoirTTCRepository.findByFactureIdOrderByDateCreationDesc(factureId).stream()
+                .filter(a -> exclureAvoirId == null || !exclureAvoirId.equals(a.getId()))
+                .toList();
+
+        boolean tvaApplicable = facture.getTvaApplicable() != null
+                ? facture.getTvaApplicable()
+                : (facture.getMontantTVA() != null && facture.getMontantTVA().signum() > 0);
+
+        BigDecimal tauxTvaEffectif = BigDecimal.ZERO;
+        if (tvaApplicable && facture.getMontantHT() != null && facture.getMontantHT().signum() > 0 && facture.getMontantTVA() != null) {
+            tauxTvaEffectif = facture.getMontantTVA()
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(facture.getMontantHT(), 2, RoundingMode.HALF_UP);
+        }
+
+        BigDecimal paye = avoirRetourSupport.nz(facture.getMontantPaye());
+        BigDecimal reste = DocumentRecuDto.reste(facture.getResteAPayer(), facture.getMontantTotal(), paye);
+
+        return avoirRetourSupport.construireRetournables(
+                facture,
+                "FACTURE",
+                facture.getMontantHT(),
+                facture.getMontantTVA(),
+                facture.getMontantTimbre(),
+                facture.getMontantTTC(),
+                paye,
+                reste,
+                tvaApplicable,
+                tauxTvaEffectif,
+                facture.getTimbreFiscalRate(),
+                avoirRetourSupport.nz(facture.getTauxRemiseClient()),
+                avoirs);
     }
 
     @Override
     @Transactional(readOnly = true)
     public AvoirTTC getById(Long id) {
         return avoirTTCRepository.findById(id)
-                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<AvoirTTC> getAll(int page, int size) {
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
+    public Page<AvoirTTC> getAll(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
         return avoirTTCRepository.findAll(pageable);
     }
 
@@ -270,8 +333,8 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<AvoirTTC> search(String keyword, int page, int size) {
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
+    public Page<AvoirTTC> search(String keyword, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
         return avoirTTCRepository.searchAvoirsTTC(keyword, pageable);
     }
 
@@ -284,10 +347,46 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     @Override
     @Transactional
     public void delete(Long id) {
-        if (!avoirTTCRepository.existsById(id)) {
-            throw new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id);
+        AvoirTTC avoir = avoirTTCRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
+
+        Facture facture = avoir.getFacture() != null
+                ? factureRepository.findByIdForPaiement(avoir.getFacture().getId()).orElse(null)
+                : null;
+        if (facture != null && facture.getDateValidation() != null) {
+            throw new BadRequestException("Impossible de supprimer un avoir rattaché à une facture déjà validée ("
+                    + facture.getNumero() + ").");
         }
-        avoirTTCRepository.deleteById(id);
+
+        avoirRetourSupport.annulerEntreesStockAvoir(avoir, "Avoir TTC", getAgentConnecte());
+        avoirTTCRepository.delete(avoir);
+        avoirTTCRepository.flush();
+
+        if (facture != null) {
+            recalculerResteEtStatutFacture(facture);
+            Client client = avoirRetourSupport.resolveClient(facture);
+            if (client != null) {
+                avoirRetourSupport.synchroniserRecuEnCours(client.getId());
+            }
+        }
+    }
+
+    private void recalculerResteEtStatutFacture(Facture facture) {
+        BigDecimal totalFacture = avoirRetourSupport.nz(facture.getMontantTotal());
+        BigDecimal totalPaye = avoirRetourSupport.nz(facture.getMontantPaye());
+        BigDecimal totalAvoirs = avoirRetourSupport.nz(avoirTTCRepository.sumMontantTotalByFactureId(facture.getId()));
+        BigDecimal nouveauReste = totalFacture.subtract(totalPaye).subtract(totalAvoirs).max(BigDecimal.ZERO);
+
+        facture.setResteAPayer(nouveauReste);
+        if (nouveauReste.compareTo(BigDecimal.ZERO) == 0) {
+            // Passe en statut A_VALIDER (statutPaiement = PAYE avec dateValidation = null) ;
+            // la validation finale (dateValidation != null) reste exclusivement déclenchée par l'utilisateur.
+            facture.setStatutPaiement(StatutPaiement.PAYE);
+        } else {
+            facture.setStatutPaiement(totalPaye.signum() > 0 ? StatutPaiement.PARTIEL : StatutPaiement.NON_PAYE);
+            facture.setDateValidation(null);
+        }
+        factureRepository.save(facture);
     }
 
     @Override
@@ -302,26 +401,30 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
         String layout = PdfLayout.normalize(layoutKey);
         boolean withHeader = PdfLayout.AVEC_ENTETE.equals(layout);
         AvoirTTC a = avoirTTCRepository.findById(id)
-                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
 
-        Vehicule templateVehicle = a.getVehicule() != null ? a.getVehicule()
-                : a.getOrdreReparation() != null ? a.getOrdreReparation().getVehicule() : null;
-        Client templateClient = a.getClient() != null ? a.getClient()
-                : a.getOrdreReparation() != null ? (a.getOrdreReparation().getClient() != null ? a.getOrdreReparation().getClient()
-                : a.getOrdreReparation().getVehicule() != null ? a.getOrdreReparation().getVehicule().getClient() : null) : null;
-        byte[] configured = htmlToPdfService.genererTemplatePdfSiConfigure("AVOIR_TTC", layout, java.util.Map.of(
-                "numero", templateValue(a.getNumero()), "date", templateValue(a.getDateCreation()),
-                "clientNom", templateClient == null ? "" : templateValue(templateClient.getFirstName() + " " + templateClient.getLastName()),
-                "immatriculation", templateVehicle == null ? "" : templateValue(templateVehicle.getImmatriculation()),
-                "marque", templateVehicle == null ? "" : templateValue(templateVehicle.getMarque()), "modele", templateVehicle == null ? "" : templateValue(templateVehicle.getModele()),
-                "montantHT", templateValue(a.getMontantHT()), "montantTTC", templateValue(a.getMontantTTC()), "montantTotal", templateValue(a.getMontantTotal()),
-                "remarque", templateValue(a.getRemarque())));
+        Vehicule templateVehicle = avoirRetourSupport.resolveVehicule(a);
+        Client templateClient = avoirRetourSupport.resolveClient(a);
+        String factureNum = a.getFacture() != null ? templateValue(a.getFacture().getNumero()) : "";
+
+        byte[] configured = htmlToPdfService.genererTemplatePdfSiConfigure("AVOIR_TTC", layout, Map.ofEntries(
+                Map.entry("numero", templateValue(a.getNumero())),
+                Map.entry("factureNumero", factureNum),
+                Map.entry("date", templateValue(a.getDateCreation())),
+                Map.entry("clientNom", templateClient == null ? "" : templateValue(templateClient.getFirstName() + " " + templateClient.getLastName())),
+                Map.entry("immatriculation", templateVehicle == null ? "" : templateValue(templateVehicle.getImmatriculation())),
+                Map.entry("marque", templateVehicle == null ? "" : templateValue(templateVehicle.getMarque())),
+                Map.entry("modele", templateVehicle == null ? "" : templateValue(templateVehicle.getModele())),
+                Map.entry("montantHT", templateValue(a.getMontantHT())),
+                Map.entry("montantTTC", templateValue(a.getMontantTTC())),
+                Map.entry("montantTotal", templateValue(a.getMontantTotal())),
+                Map.entry("remarque", templateValue(a.getRemarque()))));
         if (configured != null) return configured;
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         Document document = withHeader
-                ? new Document(com.lowagie.text.PageSize.A4, 34, 34, 105, 78)
-                : new Document(com.lowagie.text.PageSize.A4, 40, 40, 40, 40);
+                ? new Document(PageSize.A4, 34, 34, 105, 78)
+                : new Document(PageSize.A4, 40, 40, 40, 40);
 
         try {
             PdfWriter writer = PdfWriter.getInstance(document, baos);
@@ -339,30 +442,20 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
             document.add(titre);
 
             document.add(new Paragraph("N° : " + a.getNumero(), fontSousTitre));
+            if (a.getFacture() != null) {
+                document.add(new Paragraph("Réf. Facture : " + a.getFacture().getNumero(), fontSousTitre));
+            }
             document.add(new Paragraph("Date : " + a.getDateCreation(), fontTexte));
             if (a.getAgent() != null) {
-                document.add(new Paragraph("Agent : " + a.getAgent().getFirstName() + " " + a.getAgent().getLastName(),
-                        fontTexte));
+                document.add(new Paragraph("Agent : " + a.getAgent().getFirstName() + " " + a.getAgent().getLastName(), fontTexte));
             }
 
-            Client client = a.getClient();
-            if (client == null && a.getOrdreReparation() != null) {
-                client = a.getOrdreReparation().getClient() != null ? a.getOrdreReparation().getClient()
-                        : a.getOrdreReparation().getVehicule() != null ? a.getOrdreReparation().getVehicule().getClient() : null;
+            if (templateClient != null) {
+                document.add(new Paragraph("Client : " + templateClient.getFirstName() + " " + templateClient.getLastName(), fontTexte));
             }
-
-            Vehicule v = a.getVehicule();
-            if (v == null && a.getOrdreReparation() != null) {
-                v = a.getOrdreReparation().getVehicule();
-            }
-
-            if (client != null) {
-                document.add(
-                        new Paragraph("Client : " + client.getFirstName() + " " + client.getLastName(), fontTexte));
-            }
-            if (v != null) {
-                document.add(new Paragraph("Véhicule : " + (v.getMarque() != null ? v.getMarque() : "") + " "
-                        + (v.getModele() != null ? v.getModele() : "") + " (Immat: " + v.getImmatriculation() + ")",
+            if (templateVehicle != null) {
+                document.add(new Paragraph("Véhicule : " + (templateVehicle.getMarque() != null ? templateVehicle.getMarque() : "") + " "
+                        + (templateVehicle.getModele() != null ? templateVehicle.getModele() : "") + " (Immat: " + templateVehicle.getImmatriculation() + ")",
                         fontTexte));
             }
 
@@ -371,18 +464,17 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
                 document.add(new Paragraph("Réf. Bon de Commande : " + a.getBonDeCommande().getNumero(), fontTexte));
             }
             document.add(new Paragraph("Remarque : " + (a.getRemarque() != null ? a.getRemarque() : ""), fontTexte));
-
             document.add(new Paragraph(" "));
 
             if (a.getLignesFacturationPieces() != null && !a.getLignesFacturationPieces().isEmpty()) {
-                document.add(new Paragraph("Pièces :", fontSousTitre));
+                document.add(new Paragraph("Pièces retournées :", fontSousTitre));
                 document.add(new Paragraph(" "));
 
-                PdfPTable tablePieces = new PdfPTable(4);
+                PdfPTable tablePieces = new PdfPTable(5);
                 tablePieces.setWidthPercentage(100);
-                tablePieces.setWidths(new float[] { 4f, 2f, 2f, 2f });
+                tablePieces.setWidths(new float[] { 4f, 1.2f, 1.8f, 1.5f, 2f });
 
-                String[] headersPieces = { "Désignation", "Quantité", "Prix Unitaire", "Total" };
+                String[] headersPieces = { "Désignation", "Quantité", "Prix Unitaire", "Remise (%)", "Total net" };
                 for (String header : headersPieces) {
                     PdfPCell cell = new PdfPCell(new Phrase(header, fontHeader));
                     cell.setBackgroundColor(Color.DARK_GRAY);
@@ -390,28 +482,31 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
                     tablePieces.addCell(cell);
                 }
 
-                for (LigneFacturationPiece ligne : sn.oas.facturation.shared.OrdreAffichageLignes.plusRecentesEnPremier(
+                for (LigneFacturationPiece ligne : OrdreAffichageLignes.plusRecentesEnPremier(
                         a.getLignesFacturationPieces(), LigneFacturationPiece::getId)) {
                     String ref = ligne.getPiece() != null ? ligne.getPiece().getDesignation()
                             : (ligne.getDesignationPds() != null ? ligne.getDesignationPds() : "N/A");
+                    BigDecimal brut = BigDecimal.valueOf((long) ligne.getQuantite() * ligne.getPrix());
+                    BigDecimal net = avoirRetourSupport.montantNet(brut, ligne.getTauxRemise());
                     tablePieces.addCell(new Phrase(ref, fontTexte));
                     tablePieces.addCell(new Phrase(String.valueOf(ligne.getQuantite()), fontTexte));
                     tablePieces.addCell(new Phrase(String.valueOf(ligne.getPrix()), fontTexte));
-                    tablePieces.addCell(new Phrase(String.valueOf(ligne.getQuantite() * ligne.getPrix()), fontTexte));
+                    tablePieces.addCell(new Phrase(String.valueOf(avoirRetourSupport.nz(ligne.getTauxRemise())), fontTexte));
+                    tablePieces.addCell(new Phrase(net.stripTrailingZeros().toPlainString(), fontTexte));
                 }
                 document.add(tablePieces);
                 document.add(new Paragraph(" "));
             }
 
             if (a.getLignesFacturationMainDoeuvres() != null && !a.getLignesFacturationMainDoeuvres().isEmpty()) {
-                document.add(new Paragraph("Main d'Œuvre :", fontSousTitre));
+                document.add(new Paragraph("Main d'Œuvre retournée :", fontSousTitre));
                 document.add(new Paragraph(" "));
 
-                PdfPTable tableMo = new PdfPTable(4);
+                PdfPTable tableMo = new PdfPTable(5);
                 tableMo.setWidthPercentage(100);
-                tableMo.setWidths(new float[] { 4f, 2f, 2f, 2f });
+                tableMo.setWidths(new float[] { 4f, 1.2f, 1.8f, 1.5f, 2f });
 
-                String[] headersMo = { "Catégorie", "Heures", "Tarif Horaire", "Total" };
+                String[] headersMo = { "Catégorie", "Heures", "Tarif Horaire", "Remise (%)", "Total net" };
                 for (String header : headersMo) {
                     PdfPCell cell = new PdfPCell(new Phrase(header, fontHeader));
                     cell.setBackgroundColor(Color.DARK_GRAY);
@@ -423,21 +518,28 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
                     String cat = ligne.getMainDoeuvre() != null && ligne.getMainDoeuvre().getCategorie() != null
                             ? ligne.getMainDoeuvre().getCategorie().getNom()
                             : "N/A";
+                    BigDecimal brut = BigDecimal.valueOf((long) ligne.getNbreHeure() * ligne.getTarifHoraire());
+                    BigDecimal net = avoirRetourSupport.montantNet(brut, ligne.getTauxRemise());
                     tableMo.addCell(new Phrase(cat, fontTexte));
                     tableMo.addCell(new Phrase(String.valueOf(ligne.getNbreHeure()), fontTexte));
                     tableMo.addCell(new Phrase(String.valueOf(ligne.getTarifHoraire()), fontTexte));
-                    tableMo.addCell(
-                            new Phrase(String.valueOf(ligne.getNbreHeure() * ligne.getTarifHoraire()), fontTexte));
+                    tableMo.addCell(new Phrase(String.valueOf(avoirRetourSupport.nz(ligne.getTauxRemise())), fontTexte));
+                    tableMo.addCell(new Phrase(net.stripTrailingZeros().toPlainString(), fontTexte));
                 }
                 document.add(tableMo);
                 document.add(new Paragraph(" "));
             }
 
+            if (a.getMontantRemiseClient() != null && a.getMontantRemiseClient().signum() > 0) {
+                document.add(new Paragraph("Remise compte client sur les pièces (" + a.getTauxRemiseClient() + " %) : "
+                        + a.getMontantRemiseClient(), fontTexte));
+            }
             document.add(new Paragraph("Montant HT : " + a.getMontantHT(), fontSousTitre));
             document.add(new Paragraph("TVA : " + (Boolean.FALSE.equals(a.getTvaApplicable()) ? "Non appliquée" : a.getMontantTVA()), fontTexte));
             document.add(new Paragraph("Timbre : " + a.getMontantTimbre(), fontTexte));
 
-            Paragraph totalTTC = new Paragraph("Montant Total TTC : " + a.getMontantTTC(), fontTitre);
+            BigDecimal totalAffiche = a.getMontantTotal() != null ? a.getMontantTotal() : a.getMontantTTC();
+            Paragraph totalTTC = new Paragraph("Montant Total : " + totalAffiche, fontTitre);
             totalTTC.setSpacingBefore(10);
             totalTTC.setAlignment(Element.ALIGN_RIGHT);
             document.add(totalTTC);
@@ -452,5 +554,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
         return baos.toByteArray();
     }
 
-    private String templateValue(Object value) { return value == null ? "" : value.toString(); }
+    private String templateValue(Object value) {
+        return value == null ? "" : value.toString();
+    }
 }

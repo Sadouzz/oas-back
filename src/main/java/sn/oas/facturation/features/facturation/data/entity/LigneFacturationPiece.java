@@ -47,6 +47,10 @@ public class LigneFacturationPiece {
     @Column(name = "taux_remise", nullable = false, precision = 5, scale = 2)
     private BigDecimal tauxRemise = BigDecimal.ZERO;
 
+    /** ID de la ligne source (sur Facture ou NoteDePrix) lorsqu'il s'agit d'une ligne d'avoir. */
+    @Column(name = "ligne_source_id")
+    private Long ligneSourceId;
+
     @Column(name = "date_heure_saisie", updatable = false)
     private LocalDateTime dateHeureSaisie;
 

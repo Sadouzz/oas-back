@@ -4,16 +4,16 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
-import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
-import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.avoirHT.data.entity.AvoirHT;
 import sn.oas.facturation.features.avoirHT.dto.request.AvoirHTCreateRequest;
 import sn.oas.facturation.features.avoirHT.repository.AvoirHTRepository;
@@ -21,30 +21,33 @@ import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.facturation.data.entity.LigneFacturationMainDoeuvre;
 import sn.oas.facturation.features.facturation.data.entity.LigneFacturationPiece;
 import sn.oas.facturation.features.facturation.data.enums.StatutFacturation;
-import sn.oas.facturation.features.facturation.dto.LigneFacturationMainDoeuvreRequest;
-import sn.oas.facturation.features.facturation.dto.LigneFacturationPieceRequest;
+import sn.oas.facturation.features.facturation.dto.AvoirUpdateRequest;
+import sn.oas.facturation.features.facturation.dto.DocumentRetournableResponseDto;
+import sn.oas.facturation.features.facturation.service.AvoirRetourSupport;
+import sn.oas.facturation.features.facture.data.enums.StatutPaiement;
 import sn.oas.facturation.features.garage.data.entity.Garage;
 import sn.oas.facturation.features.garage.repository.GarageRepository;
-import sn.oas.facturation.features.main_doeuvre.data.entity.MainDoeuvre;
-import sn.oas.facturation.features.main_doeuvre.repository.MainDoeuvreRepository;
-import sn.oas.facturation.features.piecedetache.data.entity.PDP;
-import sn.oas.facturation.features.piecedetache.data.entity.PieceDetache;
-import sn.oas.facturation.features.piecedetache.data.entity.PieceMouvement;
-import sn.oas.facturation.features.piecedetache.data.enums.TypeMouvement;
-import sn.oas.facturation.features.piecedetache.repository.PieceDetacheRepository;
-import sn.oas.facturation.features.piecedetache.repository.PieceMouvementRepository;
+import sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix;
+import sn.oas.facturation.features.noteDePrix.repository.NoteDePrixRepository;
+import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
+import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
+import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
+import sn.oas.facturation.features.recu.dto.DocumentRecuDto;
 import sn.oas.facturation.features.user.data.entity.Agent;
 import sn.oas.facturation.features.user.data.entity.User;
+import sn.oas.facturation.features.user.repository.UserRepository;
+import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
+import sn.oas.facturation.shared.OrdreAffichageLignes;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
-import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
-import sn.oas.facturation.features.vehicule.repository.VehiculeRepository;
+import sn.oas.facturation.shared.exception.BadRequestException;
+import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -52,14 +55,12 @@ import java.util.List;
 public class AvoirHTServiceImpl implements AvoirHTService {
 
     private final AvoirHTRepository avoirHTRepository;
+    private final NoteDePrixRepository noteDePrixRepository;
     private final UserRepository userRepository;
-    private final VehiculeRepository vehiculeRepository;
-    private final PieceDetacheRepository pieceDetacheRepository;
-    private final PieceMouvementRepository pieceMouvementRepository;
-    private final MainDoeuvreRepository mainDoeuvreRepository;
     private final GarageRepository garageRepository;
     private final DocumentNumberGeneratorService documentNumberGeneratorService;
-    private final sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService htmlToPdfService;
+    private final HtmlToPdfService htmlToPdfService;
+    private final AvoirRetourSupport avoirRetourSupport;
 
     private Agent getAgentConnecte() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -67,7 +68,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
             User user = userRepository.findByUsername(auth.getName())
                     .or(() -> userRepository.findByEmail(auth.getName()))
                     .orElse(null);
-            return (user instanceof Agent) ? (Agent) user : null;
+            return (user instanceof Agent agent) ? agent : null;
         }
         return null;
     }
@@ -76,8 +77,8 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         if (agent != null && agent.getGarage() != null) {
             return agent.getGarage();
         }
-        org.springframework.web.context.request.ServletRequestAttributes attributes = 
-                (org.springframework.web.context.request.ServletRequestAttributes) org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        var attributes = (org.springframework.web.context.request.ServletRequestAttributes)
+                org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         if (attributes != null) {
             String garageIdHeader = attributes.getRequest().getHeader("X-Garage-ID");
             if (garageIdHeader != null && !garageIdHeader.isEmpty()) {
@@ -95,147 +96,165 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     @Override
     @Transactional
     public AvoirHT create(AvoirHTCreateRequest request) {
-        Client client = null;
-        if (request.getClientId() != null) {
-            client = (Client) userRepository.findById(request.getClientId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Client introuvable avec l'id : " + request.getClientId()));
+        if (request == null || request.getNoteDePrixId() == null) {
+            throw new BadRequestException("L'identifiant de la note de prix d'origine est obligatoire pour créer un avoir HT.");
         }
 
-        Vehicule vehicule = null;
-        if (request.getVehiculeId() != null) {
-            vehicule = vehiculeRepository.findById(request.getVehiculeId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Véhicule introuvable avec l'id : " + request.getVehiculeId()));
-            sn.oas.facturation.features.vehicule.service.VehiculeActivationPolicy.requireActive(vehicule);
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(request.getNoteDePrixId())
+                .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + request.getNoteDePrixId()));
+        if (note.getStatut() == StatutFacturation.ANNULEE) {
+            throw new BadRequestException("Impossible de créer un avoir sur une note de prix annulée.");
         }
 
         Agent agent = getAgentConnecte();
-        Garage garage = getGarageConnecte(agent);
-        String numero = documentNumberGeneratorService.generateNextNumber(garage, DocumentType.AH);
+        Garage garage = note.getGarage() != null ? note.getGarage() : getGarageConnecte(agent);
+        Client client = avoirRetourSupport.resolveClient(note);
+        Vehicule vehicule = avoirRetourSupport.resolveVehicule(note);
+        Double kilometrage = request.getKilometrage() != null
+                ? request.getKilometrage()
+                : (note.getKilometrage() != null ? note.getKilometrage() : 0.0);
 
-        BigDecimal montantHT = BigDecimal.ZERO;
-        List<LigneFacturationPiece> lignesPieces = new ArrayList<>();
-        List<LigneFacturationMainDoeuvre> lignesMainDoeuvre = new ArrayList<>();
+        String numero = documentNumberGeneratorService.generateNextNumber(garage, DocumentType.AH);
+        List<AvoirHT> avoirsExistants = avoirHTRepository.findByNoteDePrixIdOrderByDateCreationDesc(note.getId());
 
         AvoirHT avoirHT = AvoirHT.builder()
                 .numero(numero)
+                .noteDePrix(note)
                 .client(client)
                 .vehicule(vehicule)
+                .ordreReparation(note.getOrdreReparation())
+                .bonDeCommande(note.getBonDeCommande())
                 .agent(agent)
                 .garage(garage)
-                .kilometrage(request.getKilometrage() != null ? request.getKilometrage() : 0.0)
+                .kilometrage(kilometrage)
                 .remarque(request.getRemarque())
                 .statut(StatutFacturation.ACCEPTE)
                 .montantTotal(BigDecimal.ZERO)
                 .montantHT(BigDecimal.ZERO)
                 .build();
 
-        if (request.getLignesPieces() != null) {
-            for (LigneFacturationPieceRequest lpReq : request.getLignesPieces()) {
-                PDP pdp = null;
-                String designationPds = lpReq.getDesignationPds();
-                boolean isCustom = Boolean.TRUE.equals(lpReq.getIsCustom()) || lpReq.getPieceId() == null;
+        var lignesCalculees = avoirRetourSupport.preparerEtAppliquerLignesRetour(
+                note,
+                avoirHT,
+                "Avoir HT",
+                agent,
+                vehicule,
+                avoirsExistants,
+                request.getLignesPieces(),
+                request.getLignesMainDoeuvres());
 
-                if (lpReq.getPieceId() != null) {
-                    PieceDetache pd = pieceDetacheRepository.findById(lpReq.getPieceId()).orElse(null);
-                    if (pd instanceof PDP p) {
-                        pdp = p;
-                        if (designationPds == null || designationPds.isBlank()) {
-                            designationPds = pdp.getDesignation();
-                        }
-                    }
-                }
-
-                int quantite = lpReq.getQuantite() != null ? lpReq.getQuantite() : 1;
-                int prix = lpReq.getPrix() != null ? lpReq.getPrix() : 0;
-
-                LigneFacturationPiece lfp = LigneFacturationPiece.builder()
-                        .facturation(avoirHT)
-                        .piece(pdp)
-                        .isCustom(isCustom)
-                        .designationPds(designationPds)
-                        .quantite(quantite)
-                        .prix(prix)
-                        .build();
-
-                lignesPieces.add(lfp);
-                montantHT = montantHT.add(BigDecimal.valueOf((long) quantite * prix));
-
-                // Mouvement de stock : Augmentation du stock magasin et stock réel (ENTRÉE)
-                if (pdp != null) {
-                    Double magasinAvant = pdp.getStockMagasin() != null ? pdp.getStockMagasin() : 0.0;
-                    Double atelierAvant = pdp.getStockAtelier() != null ? pdp.getStockAtelier() : 0.0;
-
-                    pdp.setStockMagasin(magasinAvant + quantite);
-                    pdp.setQteReelle(pdp.getStockMagasin() + pdp.getStockAtelier());
-                    pieceDetacheRepository.save(pdp);
-
-                    pieceMouvementRepository.save(PieceMouvement.builder()
-                            .type(TypeMouvement.ENTREE)
-                            .quantite((double) quantite)
-                            .stockMagasinAvant(magasinAvant)
-                            .stockAtelierAvant(atelierAvant)
-                            .stockMagasinApres(pdp.getStockMagasin())
-                            .stockAtelierApres(pdp.getStockAtelier())
-                            .stockReelApres(pdp.getQteReelle())
-                            .prenom(agent != null ? agent.getFirstName() : "")
-                            .nom(agent != null ? agent.getLastName() : "")
-                            .numDocument(numero)
-                            .typeDocument("Avoir HT")
-                            .numeroSerie(pdp.getReference())
-                            .immatriculation(vehicule != null ? vehicule.getImmatriculation() : "")
-                            .motif("Retour pièce Avoir " + numero)
-                            .piece(pdp)
-                            .agent(agent)
-                            .garage(avoirHT.getGarage())
-                            .build());
-                }
-            }
-        }
-
-        if (request.getLignesMainDoeuvres() != null) {
-            for (LigneFacturationMainDoeuvreRequest lmReq : request.getLignesMainDoeuvres()) {
-                MainDoeuvre md = null;
-                if (lmReq.getMainDoeuvreId() != null) {
-                    md = mainDoeuvreRepository.findById(lmReq.getMainDoeuvreId()).orElse(null);
-                }
-
-                int nbreHeure = lmReq.getNbreHeure() != null ? lmReq.getNbreHeure() : 1;
-                int tarifHoraire = lmReq.getTarifHoraire() != null ? lmReq.getTarifHoraire()
-                        : (md != null && md.getPrix() != null ? md.getPrix().intValue() : 0);
-
-                LigneFacturationMainDoeuvre lfm = LigneFacturationMainDoeuvre.builder()
-                        .facturation(avoirHT)
-                        .mainDoeuvre(md)
-                        .nbreHeure(nbreHeure)
-                        .tarifHoraire(tarifHoraire)
-                        .build();
-
-                lignesMainDoeuvre.add(lfm);
-                montantHT = montantHT.add(BigDecimal.valueOf((long) nbreHeure * tarifHoraire));
-            }
-        }
-
+        BigDecimal montantHT = lignesCalculees.piecesNet().add(lignesCalculees.mainDoeuvreNet());
         avoirHT.setMontantHT(montantHT);
         avoirHT.setMontantTotal(montantHT);
-        avoirHT.setLignesFacturationPieces(lignesPieces);
-        avoirHT.setLignesFacturationMainDoeuvres(lignesMainDoeuvre);
+        avoirHT.setLignesFacturationPieces(lignesCalculees.lignesPieces());
+        avoirHT.setLignesFacturationMainDoeuvres(lignesCalculees.lignesMainDoeuvres());
 
-        return avoirHTRepository.save(avoirHT);
+        AvoirHT saved = avoirHTRepository.saveAndFlush(avoirHT);
+        recalculerResteEtStatutNote(note);
+        if (client != null) {
+            avoirRetourSupport.synchroniserRecuEnCours(client.getId());
+        }
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public AvoirHT update(Long id, AvoirUpdateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Le contenu de la modification de l'avoir HT est obligatoire.");
+        }
+        AvoirHT avoir = avoirHTRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
+        if (avoir.getStatut() == StatutFacturation.ANNULEE) {
+            throw new BadRequestException("Impossible de modifier un avoir annulé.");
+        }
+        if (avoir.getNoteDePrix() == null) {
+            throw new BadRequestException("L'avoir " + avoir.getNumero() + " n'est rattaché à aucune note de prix.");
+        }
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(avoir.getNoteDePrix().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + avoir.getNoteDePrix().getId()));
+        if (note.getDateValidation() != null) {
+            throw new BadRequestException("Impossible de modifier un avoir rattaché à une note de prix déjà validée ("
+                    + note.getNumero() + ").");
+        }
+
+        List<AvoirHT> autresAvoirs = avoirHTRepository.findByNoteDePrixIdOrderByDateCreationDesc(note.getId())
+                .stream().filter(a -> !a.getId().equals(avoir.getId())).toList();
+
+        var lignesCalculees = avoirRetourSupport.modifierLignesRetour(
+                note, avoir, "Avoir HT", getAgentConnecte(), autresAvoirs,
+                request.getLignesPieces(), request.getLignesMainDoeuvres());
+
+        BigDecimal montantHT = lignesCalculees.piecesNet().add(lignesCalculees.mainDoeuvreNet());
+        avoir.setMontantHT(montantHT);
+        avoir.setMontantTotal(montantHT);
+        if (request.getKilometrage() != null) avoir.setKilometrage(request.getKilometrage());
+        if (request.getRemarque() != null) avoir.setRemarque(request.getRemarque());
+
+        AvoirHT saved = avoirHTRepository.saveAndFlush(avoir);
+        recalculerResteEtStatutNote(note);
+        Client client = avoirRetourSupport.resolveClient(note);
+        if (client != null) {
+            avoirRetourSupport.synchroniserRecuEnCours(client.getId());
+        }
+        return saved;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvoirHT> getByNoteDePrixId(Long noteDePrixId) {
+        if (!noteDePrixRepository.existsById(noteDePrixId)) {
+            throw new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteDePrixId);
+        }
+        return avoirHTRepository.findByNoteDePrixIdOrderByDateCreationDesc(noteDePrixId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DocumentRetournableResponseDto getLignesRetournables(Long noteDePrixId) {
+        return getLignesRetournables(noteDePrixId, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DocumentRetournableResponseDto getLignesRetournables(Long noteDePrixId, Long exclureAvoirId) {
+        NoteDePrix note = noteDePrixRepository.findById(noteDePrixId)
+                .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteDePrixId));
+        // En modification, l'avoir édité est exclu : ses quantités redeviennent disponibles.
+        List<AvoirHT> avoirs = avoirHTRepository.findByNoteDePrixIdOrderByDateCreationDesc(noteDePrixId).stream()
+                .filter(a -> exclureAvoirId == null || !exclureAvoirId.equals(a.getId()))
+                .toList();
+
+        BigDecimal paye = avoirRetourSupport.nz(note.getMontantPaye());
+        BigDecimal reste = DocumentRecuDto.reste(note.getResteAPayer(), note.getMontantTotal(), paye);
+
+        return avoirRetourSupport.construireRetournables(
+                note,
+                "NOTE_DE_PRIX",
+                note.getMontantHT(),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                null,
+                paye,
+                reste,
+                false,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                avoirs);
     }
 
     @Override
     @Transactional(readOnly = true)
     public AvoirHT getById(Long id) {
         return avoirHTRepository.findById(id)
-                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<AvoirHT> getAll(int page, int size) {
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
+    public Page<AvoirHT> getAll(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
         return avoirHTRepository.findAll(pageable);
     }
 
@@ -253,8 +272,8 @@ public class AvoirHTServiceImpl implements AvoirHTService {
 
     @Override
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<AvoirHT> search(String keyword, int page, int size) {
-        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
+    public Page<AvoirHT> search(String keyword, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
         return avoirHTRepository.searchAvoirsHT(keyword, pageable);
     }
 
@@ -267,10 +286,46 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     @Override
     @Transactional
     public void delete(Long id) {
-        if (!avoirHTRepository.existsById(id)) {
-            throw new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id);
+        AvoirHT avoir = avoirHTRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
+
+        NoteDePrix note = avoir.getNoteDePrix() != null
+                ? noteDePrixRepository.findByIdForPaiement(avoir.getNoteDePrix().getId()).orElse(null)
+                : null;
+        if (note != null && note.getDateValidation() != null) {
+            throw new BadRequestException("Impossible de supprimer un avoir rattaché à une note de prix déjà validée ("
+                    + note.getNumero() + ").");
         }
-        avoirHTRepository.deleteById(id);
+
+        avoirRetourSupport.annulerEntreesStockAvoir(avoir, "Avoir HT", getAgentConnecte());
+        avoirHTRepository.delete(avoir);
+        avoirHTRepository.flush();
+
+        if (note != null) {
+            recalculerResteEtStatutNote(note);
+            Client client = avoirRetourSupport.resolveClient(note);
+            if (client != null) {
+                avoirRetourSupport.synchroniserRecuEnCours(client.getId());
+            }
+        }
+    }
+
+    private void recalculerResteEtStatutNote(NoteDePrix note) {
+        BigDecimal totalNote = avoirRetourSupport.nz(note.getMontantTotal());
+        BigDecimal totalPaye = avoirRetourSupport.nz(note.getMontantPaye());
+        BigDecimal totalAvoirs = avoirRetourSupport.nz(avoirHTRepository.sumMontantTotalByNoteDePrixId(note.getId()));
+        BigDecimal nouveauReste = totalNote.subtract(totalPaye).subtract(totalAvoirs).max(BigDecimal.ZERO);
+
+        note.setResteAPayer(nouveauReste);
+        if (nouveauReste.compareTo(BigDecimal.ZERO) == 0) {
+            // Passe en statut A_VALIDER (statutPaiement = PAYE avec dateValidation = null) ;
+            // la validation finale reste exclusivement déclenchée par l'utilisateur.
+            note.setStatutPaiement(StatutPaiement.PAYE);
+        } else {
+            note.setStatutPaiement(totalPaye.signum() > 0 ? StatutPaiement.PARTIEL : StatutPaiement.NON_PAYE);
+            note.setDateValidation(null);
+        }
+        noteDePrixRepository.save(note);
     }
 
     @Override
@@ -285,25 +340,29 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         String layout = PdfLayout.normalize(layoutKey);
         boolean withHeader = PdfLayout.AVEC_ENTETE.equals(layout);
         AvoirHT a = avoirHTRepository.findById(id)
-                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
 
-        Vehicule templateVehicle = a.getVehicule() != null ? a.getVehicule()
-                : a.getOrdreReparation() != null ? a.getOrdreReparation().getVehicule() : null;
-        Client templateClient = a.getClient() != null ? a.getClient()
-                : a.getOrdreReparation() != null ? (a.getOrdreReparation().getClient() != null ? a.getOrdreReparation().getClient()
-                : a.getOrdreReparation().getVehicule() != null ? a.getOrdreReparation().getVehicule().getClient() : null) : null;
-        byte[] configured = htmlToPdfService.genererTemplatePdfSiConfigure("AVOIR_HT", layout, java.util.Map.of(
-                "numero", templateValue(a.getNumero()), "date", templateValue(a.getDateCreation()),
+        Vehicule templateVehicle = avoirRetourSupport.resolveVehicule(a);
+        Client templateClient = avoirRetourSupport.resolveClient(a);
+        String noteNum = a.getNoteDePrix() != null ? templateValue(a.getNoteDePrix().getNumero()) : "";
+
+        byte[] configured = htmlToPdfService.genererTemplatePdfSiConfigure("AVOIR_HT", layout, Map.of(
+                "numero", templateValue(a.getNumero()),
+                "noteDePrixNumero", noteNum,
+                "date", templateValue(a.getDateCreation()),
                 "clientNom", templateClient == null ? "" : templateValue(templateClient.getFirstName() + " " + templateClient.getLastName()),
                 "immatriculation", templateVehicle == null ? "" : templateValue(templateVehicle.getImmatriculation()),
-                "marque", templateVehicle == null ? "" : templateValue(templateVehicle.getMarque()), "modele", templateVehicle == null ? "" : templateValue(templateVehicle.getModele()),
-                "montantHT", templateValue(a.getMontantHT()), "montantTotal", templateValue(a.getMontantTotal()), "remarque", templateValue(a.getRemarque())));
+                "marque", templateVehicle == null ? "" : templateValue(templateVehicle.getMarque()),
+                "modele", templateVehicle == null ? "" : templateValue(templateVehicle.getModele()),
+                "montantHT", templateValue(a.getMontantHT()),
+                "montantTotal", templateValue(a.getMontantTotal()),
+                "remarque", templateValue(a.getRemarque())));
         if (configured != null) return configured;
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         Document document = withHeader
-                ? new Document(com.lowagie.text.PageSize.A4, 34, 34, 105, 78)
-                : new Document(com.lowagie.text.PageSize.A4, 40, 40, 40, 40);
+                ? new Document(PageSize.A4, 34, 34, 105, 78)
+                : new Document(PageSize.A4, 40, 40, 40, 40);
 
         try {
             PdfWriter writer = PdfWriter.getInstance(document, baos);
@@ -321,30 +380,20 @@ public class AvoirHTServiceImpl implements AvoirHTService {
             document.add(titre);
 
             document.add(new Paragraph("N° : " + a.getNumero(), fontSousTitre));
+            if (a.getNoteDePrix() != null) {
+                document.add(new Paragraph("Réf. Note de prix : " + a.getNoteDePrix().getNumero(), fontSousTitre));
+            }
             document.add(new Paragraph("Date : " + a.getDateCreation(), fontTexte));
             if (a.getAgent() != null) {
-                document.add(new Paragraph("Agent : " + a.getAgent().getFirstName() + " " + a.getAgent().getLastName(),
-                        fontTexte));
+                document.add(new Paragraph("Agent : " + a.getAgent().getFirstName() + " " + a.getAgent().getLastName(), fontTexte));
             }
 
-            Client client = a.getClient();
-            if (client == null && a.getOrdreReparation() != null) {
-                client = a.getOrdreReparation().getClient() != null ? a.getOrdreReparation().getClient()
-                        : a.getOrdreReparation().getVehicule() != null ? a.getOrdreReparation().getVehicule().getClient() : null;
+            if (templateClient != null) {
+                document.add(new Paragraph("Client : " + templateClient.getFirstName() + " " + templateClient.getLastName(), fontTexte));
             }
-
-            Vehicule v = a.getVehicule();
-            if (v == null && a.getOrdreReparation() != null) {
-                v = a.getOrdreReparation().getVehicule();
-            }
-
-            if (client != null) {
-                document.add(
-                        new Paragraph("Client : " + client.getFirstName() + " " + client.getLastName(), fontTexte));
-            }
-            if (v != null) {
-                document.add(new Paragraph("Véhicule : " + (v.getMarque() != null ? v.getMarque() : "") + " "
-                        + (v.getModele() != null ? v.getModele() : "") + " (Immat: " + v.getImmatriculation() + ")",
+            if (templateVehicle != null) {
+                document.add(new Paragraph("Véhicule : " + (templateVehicle.getMarque() != null ? templateVehicle.getMarque() : "") + " "
+                        + (templateVehicle.getModele() != null ? templateVehicle.getModele() : "") + " (Immat: " + templateVehicle.getImmatriculation() + ")",
                         fontTexte));
             }
 
@@ -353,18 +402,17 @@ public class AvoirHTServiceImpl implements AvoirHTService {
                 document.add(new Paragraph("Réf. Bon de Commande : " + a.getBonDeCommande().getNumero(), fontTexte));
             }
             document.add(new Paragraph("Remarque : " + (a.getRemarque() != null ? a.getRemarque() : ""), fontTexte));
-
             document.add(new Paragraph(" "));
 
             if (a.getLignesFacturationPieces() != null && !a.getLignesFacturationPieces().isEmpty()) {
-                document.add(new Paragraph("Pièces :", fontSousTitre));
+                document.add(new Paragraph("Pièces retournées :", fontSousTitre));
                 document.add(new Paragraph(" "));
 
-                PdfPTable tablePieces = new PdfPTable(4);
+                PdfPTable tablePieces = new PdfPTable(5);
                 tablePieces.setWidthPercentage(100);
-                tablePieces.setWidths(new float[] { 4f, 2f, 2f, 2f });
+                tablePieces.setWidths(new float[] { 4f, 1.2f, 1.8f, 1.5f, 2f });
 
-                String[] headersPieces = { "Désignation", "Quantité", "Prix Unitaire", "Total" };
+                String[] headersPieces = { "Désignation", "Quantité", "Prix Unitaire", "Remise (%)", "Total net" };
                 for (String header : headersPieces) {
                     PdfPCell cell = new PdfPCell(new Phrase(header, fontHeader));
                     cell.setBackgroundColor(Color.DARK_GRAY);
@@ -372,28 +420,31 @@ public class AvoirHTServiceImpl implements AvoirHTService {
                     tablePieces.addCell(cell);
                 }
 
-                for (LigneFacturationPiece ligne : sn.oas.facturation.shared.OrdreAffichageLignes.plusRecentesEnPremier(
+                for (LigneFacturationPiece ligne : OrdreAffichageLignes.plusRecentesEnPremier(
                         a.getLignesFacturationPieces(), LigneFacturationPiece::getId)) {
                     String ref = ligne.getPiece() != null ? ligne.getPiece().getDesignation()
                             : (ligne.getDesignationPds() != null ? ligne.getDesignationPds() : "N/A");
+                    BigDecimal brut = BigDecimal.valueOf((long) ligne.getQuantite() * ligne.getPrix());
+                    BigDecimal net = avoirRetourSupport.montantNet(brut, ligne.getTauxRemise());
                     tablePieces.addCell(new Phrase(ref, fontTexte));
                     tablePieces.addCell(new Phrase(String.valueOf(ligne.getQuantite()), fontTexte));
                     tablePieces.addCell(new Phrase(String.valueOf(ligne.getPrix()), fontTexte));
-                    tablePieces.addCell(new Phrase(String.valueOf(ligne.getQuantite() * ligne.getPrix()), fontTexte));
+                    tablePieces.addCell(new Phrase(String.valueOf(avoirRetourSupport.nz(ligne.getTauxRemise())), fontTexte));
+                    tablePieces.addCell(new Phrase(net.stripTrailingZeros().toPlainString(), fontTexte));
                 }
                 document.add(tablePieces);
                 document.add(new Paragraph(" "));
             }
 
             if (a.getLignesFacturationMainDoeuvres() != null && !a.getLignesFacturationMainDoeuvres().isEmpty()) {
-                document.add(new Paragraph("Main d'Œuvre :", fontSousTitre));
+                document.add(new Paragraph("Main d'Œuvre retournée :", fontSousTitre));
                 document.add(new Paragraph(" "));
 
-                PdfPTable tableMo = new PdfPTable(4);
+                PdfPTable tableMo = new PdfPTable(5);
                 tableMo.setWidthPercentage(100);
-                tableMo.setWidths(new float[] { 4f, 2f, 2f, 2f });
+                tableMo.setWidths(new float[] { 4f, 1.2f, 1.8f, 1.5f, 2f });
 
-                String[] headersMo = { "Catégorie", "Heures", "Tarif Horaire", "Total" };
+                String[] headersMo = { "Catégorie", "Heures", "Tarif Horaire", "Remise (%)", "Total net" };
                 for (String header : headersMo) {
                     PdfPCell cell = new PdfPCell(new Phrase(header, fontHeader));
                     cell.setBackgroundColor(Color.DARK_GRAY);
@@ -405,11 +456,13 @@ public class AvoirHTServiceImpl implements AvoirHTService {
                     String cat = ligne.getMainDoeuvre() != null && ligne.getMainDoeuvre().getCategorie() != null
                             ? ligne.getMainDoeuvre().getCategorie().getNom()
                             : "N/A";
+                    BigDecimal brut = BigDecimal.valueOf((long) ligne.getNbreHeure() * ligne.getTarifHoraire());
+                    BigDecimal net = avoirRetourSupport.montantNet(brut, ligne.getTauxRemise());
                     tableMo.addCell(new Phrase(cat, fontTexte));
                     tableMo.addCell(new Phrase(String.valueOf(ligne.getNbreHeure()), fontTexte));
                     tableMo.addCell(new Phrase(String.valueOf(ligne.getTarifHoraire()), fontTexte));
-                    tableMo.addCell(
-                            new Phrase(String.valueOf(ligne.getNbreHeure() * ligne.getTarifHoraire()), fontTexte));
+                    tableMo.addCell(new Phrase(String.valueOf(avoirRetourSupport.nz(ligne.getTauxRemise())), fontTexte));
+                    tableMo.addCell(new Phrase(net.stripTrailingZeros().toPlainString(), fontTexte));
                 }
                 document.add(tableMo);
                 document.add(new Paragraph(" "));
@@ -430,5 +483,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         return baos.toByteArray();
     }
 
-    private String templateValue(Object value) { return value == null ? "" : value.toString(); }
+    private String templateValue(Object value) {
+        return value == null ? "" : value.toString();
+    }
 }

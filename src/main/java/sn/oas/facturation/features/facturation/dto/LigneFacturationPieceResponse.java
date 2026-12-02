@@ -12,6 +12,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LigneFacturationPieceResponse {
+    /** Ligne du document d'origine (uniquement pour les lignes d'avoir). */
+    private Long ligneSourceId;
     private Long id;
     private Long pieceId;
     private String type; // "PDP", "PDG", "PDS"
