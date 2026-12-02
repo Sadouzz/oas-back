@@ -139,7 +139,8 @@ public class RecuServiceImpl implements RecuService {
     @Override
     @Transactional
     public RecuDetailResponse valider(Long id) {
-        Recu recu = trouverRecu(id);
+        Recu recu = recuRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable avec l’id : " + id));
         if (recu.isEnCours()) {
             throw new BadRequestException("Le reçu " + recu.getNumero() + " n'est pas encore entièrement payé.");
         }
@@ -289,7 +290,12 @@ public class RecuServiceImpl implements RecuService {
         BigDecimal resteActuel = DocumentRecuDto.reste(facture.getResteAPayer(), facture.getMontantTotal(), paye);
         BigDecimal nouveauPaye = paye.subtract(ligne.getMontant()).max(BigDecimal.ZERO);
         facture.setMontantPaye(nouveauPaye);
-        facture.setResteAPayer(resteActuel.add(ligne.getMontant()));
+
+        if (facture.getMontantTotal() != null) {
+            facture.setResteAPayer(facture.getMontantTotal().subtract(nouveauPaye));
+        }
+        facture.setDateValidation(null);
+
         facture.setStatutPaiement(nouveauPaye.signum() == 0 ? StatutPaiement.NON_PAYE : StatutPaiement.PARTIEL);
         factureRepository.save(facture);
 
@@ -315,7 +321,11 @@ public class RecuServiceImpl implements RecuService {
         BigDecimal resteActuel = DocumentRecuDto.reste(note.getResteAPayer(), total, paye);
         BigDecimal nouveauPaye = paye.subtract(part).max(BigDecimal.ZERO);
         note.setMontantPaye(nouveauPaye);
-        note.setResteAPayer(resteActuel.add(part));
+
+note.setResteAPayer(resteActuel.add(part));
+        note.setResteAPayer(total.subtract(nouveauPaye).max(BigDecimal.ZERO));
+        note.setDateValidation(null);
+
         note.setStatutPaiement(nouveauPaye.signum() == 0 ? StatutPaiement.NON_PAYE : StatutPaiement.PARTIEL);
         noteDePrixRepository.save(note);
     }
@@ -357,6 +367,7 @@ public class RecuServiceImpl implements RecuService {
                 .facture(facture)
                 .montant(montant)
                 .montantTimbre(BigDecimal.ZERO)
+                .modePaiement(modePaiement)
                 .remarque(remarque)
                 .build());
         if (paiementParSolde) {

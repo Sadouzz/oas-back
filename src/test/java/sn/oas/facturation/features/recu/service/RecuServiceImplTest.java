@@ -155,6 +155,7 @@ class RecuServiceImplTest {
         List<LigneVersementClient> lignes = versement.getValue().getLignes();
         assertEquals(3, lignes.size());
         assertEquals("RC-1", lignes.get(0).getRecuFacture().getNumero());
+        assertEquals("ESPECE", lignes.get(0).getRecuFacture().getModePaiement());
         assertEquals("ESPECE", versement.getValue().getModePaiement());
         assertSame(note, lignes.get(1).getNoteDePrix());
         assertEquals(new BigDecimal("100"), lignes.get(2).getMontant());

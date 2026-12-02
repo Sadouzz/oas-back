@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 public interface RecuFactureRepository extends JpaRepository<RecuFacture, Long> {
     List<RecuFacture> findByFactureIdOrderByDatePaiementDesc(Long factureId);
     List<RecuFacture> findByFactureClientIdOrderByDatePaiementDesc(Long clientId);
-    
+
     @Query("SELECT COUNT(r) FROM RecuFacture r WHERE EXTRACT(YEAR FROM r.datePaiement) = :year")
     long countByDatePaiementYear(@Param("year") int year);
 }

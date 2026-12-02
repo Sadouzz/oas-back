@@ -1,4 +1,4 @@
-Auteur : Claude | Date : 2026-11-26 | Action : reprendre les reçus clients de l'ancienne application
+Auteur : Codex | Date : 2026-12-02 | Action : aligner la documentation des reçus sur les parcours fusionnés
 
 # Reçus clients
 
@@ -18,10 +18,10 @@ Les documents ne sont pas rattachés au reçu par une clé. Un reçu en cours co
 ## Cycle de vie
 
 1. **Ouverture** : un client a au plus un reçu en cours. Il est créé à la première ouverture s'il reste quelque chose à payer. Son montant vaut montant payé + reste à payer actuel, et suit donc les nouvelles factures du client.
-2. **Versement** : le montant est réparti sur les documents impayés, du plus ancien au plus récent. La part d'une facture crée un reçu `RC` et met à jour le montant payé, le statut, le solde prépayé et l'ordre de réparation. La part d'une note de prix met à jour son montant payé, son reste et son statut. Tout se fait dans une seule transaction. Un versement supérieur au reste est refusé. Le mode `SOLDE_PREPAYE` ne règle que des factures, les notes de prix n'acceptant pas le solde prépayé.
+2. **Versement** : le montant est réparti sur les documents impayés, du plus ancien au plus récent. La part d'une facture crée un reçu `RC` et met à jour le montant payé, le statut, le solde prépayé et l'ordre de réparation. La part d'une note de prix met à jour son montant payé, son reste et son statut. Tout se fait dans une seule transaction. Un versement supérieur au reste est refusé. Le mode `SOLDE_PREPAYE` ne règle que des factures, le paiement direct d’une note de prix par solde prépayé restant disponible via l’API des notes de prix. Ces règlements directs figurent dans l’historique de la note.
 3. **Clôture** : quand plus rien n'est dû, la date de fin est posée et le reçu passe dans les reçus payés. Un nouveau reçu sera ouvert pour les factures suivantes.
 4. **Validation** : un reçu payé peut être validé une fois.
-5. **Annulation d'un versement** : ses parts sont retirées des factures et notes de prix (statut `NON_PAYE` ou `PARTIEL`). Ses reçus `RC` restent en base, marqués `annule`, car le solde prépayé et la numérotation `RC` y renvoient. Un versement par solde prépayé est rendu au portefeuille (mouvement `ANNULATION_PAIEMENT`). Un reçu payé repasse en cours, sauf s'il est validé ou si le client a déjà un autre reçu en cours. Le statut de l'ordre de réparation n'est pas modifié.
+5. **Annulation d'un versement** : ses parts sont retirées des factures et notes de prix (statut `NON_PAYE` ou `PARTIEL`). Ses reçus `RC` restent en base, marqués `annule`, car le solde prépayé et la numérotation `RC` y renvoient. Un versement par solde prépayé est rendu au portefeuille (mouvement `ANNULATION_PAIEMENT`). Un reçu payé repasse en cours, sauf s'il est validé ou si le client a déjà un autre reçu en cours. La validation des documents redevenus impayés est effacée. L’ordre de réparation conserve son statut.
 6. **Suppression** : seul un reçu en cours sans versement peut être supprimé. Un reçu en cours vide est supprimé à sa réouverture.
 
 ## Routes

@@ -19,6 +19,7 @@ public class RecuFactureResponse {
     private BigDecimal montant;
     private BigDecimal montantTimbre;
     private BigDecimal montantEncaisse;
+    private String modePaiement;
     // private String remarque;
     private LocalDateTime datePaiement;
     private boolean annule;
@@ -57,6 +58,7 @@ public class RecuFactureResponse {
                 .montantTimbre(r.getMontantTimbre() == null ? BigDecimal.ZERO : r.getMontantTimbre())
                 .montantEncaisse(r.getMontant().add(r.getMontantTimbre() == null ? BigDecimal.ZERO : r.getMontantTimbre()))
                 // .remarque(r.getRemarque())
+                .modePaiement(r.getModePaiement())
                 .datePaiement(r.getDatePaiement())
                 .annule(r.isAnnule())
                 .dateAnnulation(r.getDateAnnulation())

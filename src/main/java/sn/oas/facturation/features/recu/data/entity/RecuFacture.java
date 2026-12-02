@@ -55,6 +55,9 @@ public class RecuFacture implements TenantAware  {
     @CreationTimestamp
     private LocalDateTime datePaiement;
 
+    @Column(name = "mode_paiement")
+    private String modePaiement;
+
     private String remarque;
 
     /** Reçu annulé avec son versement : il reste en base pour l'historique du solde prépayé et la numérotation RC. */
@@ -64,4 +67,3 @@ public class RecuFacture implements TenantAware  {
 
     private LocalDateTime dateAnnulation;
 }
-

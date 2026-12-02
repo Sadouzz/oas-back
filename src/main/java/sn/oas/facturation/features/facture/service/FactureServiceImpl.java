@@ -477,7 +477,8 @@ public class FactureServiceImpl implements FactureService {
     @Override
     @Transactional
     public Facture valider(Long id) {
-        Facture facture = getById(id);
+        Facture facture = factureRepository.findByIdForPaiement(id)
+                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Facture introuvable avec l’id : " + id));
         if (facture.getDateValidation() != null) {
             throw new BadRequestException("La facture " + facture.getNumero() + " est déjà validée.");
         }
