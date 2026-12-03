@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.ficheAtelier.data.entity.FicheAtelier;
 import sn.oas.facturation.features.ficheAtelier.data.entity.LigneDefaut;
@@ -84,6 +85,7 @@ public class FicheAtelierConfigController {
             """.trim();
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_READ')")
     public ResponseEntity<List<FicheAtelierConfig>> getAll() {
         Garage garage = resolveGarage();
         List<FicheAtelierConfig> configs = (garage != null)
@@ -98,6 +100,7 @@ public class FicheAtelierConfigController {
     }
 
     @GetMapping("/current")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_READ')")
     public ResponseEntity<FicheAtelierConfig> getCurrent() {
         Garage garage = resolveGarage();
         FicheAtelierConfig config = (garage != null)
@@ -107,6 +110,7 @@ public class FicheAtelierConfigController {
     }
 
     @GetMapping({"/used-items", "/usage", "/ordres-usage"})
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_READ')")
     public ResponseEntity<Map<String, Object>> getUsedItems() {
         return ResponseEntity.ok(Map.of(
                 "reception", getUsedReceptionNames(),
@@ -118,6 +122,7 @@ public class FicheAtelierConfigController {
     }
 
     @PostMapping
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_CREATE')")
     public ResponseEntity<FicheAtelierConfig> create(@RequestBody(required = false) String rawBody) {
         Garage garage = resolveGarage();
         JsonNode payload = parseJson(rawBody);
@@ -141,6 +146,7 @@ public class FicheAtelierConfigController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_UPDATE')")
     public ResponseEntity<FicheAtelierConfig> update(@PathVariable Long id, @RequestBody(required = false) String rawBody) {
         FicheAtelierConfig existing = repository.findById(id).orElse(null);
         JsonNode payload = parseJson(rawBody);
@@ -171,6 +177,7 @@ public class FicheAtelierConfigController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_DELETE')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         repository.deleteById(id);
         return ResponseEntity.noContent().build();

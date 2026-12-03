@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.piecedetache.data.entity.PieceDetache;
 import sn.oas.facturation.features.piecedetache.data.enums.TypeMouvement;
@@ -37,6 +38,7 @@ public class PieceDetacheController {
     @Operation(summary = "Lister les pièces", description = "Retourne toutes les pièces. Filtrable par mot-clé, type, statut, dépôt (ID ou nom) avec pagination.")
     @ApiResponse(responseCode = "200", description = "Liste retournée avec succès")
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('PART_READ')")
     public ResponseEntity<Page<PieceDetacheListResponse>> list(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String type,
@@ -79,6 +81,7 @@ public class PieceDetacheController {
 
     @Operation(summary = "Lister les pièces d'un dépôt", description = "Retourne toutes les pièces d'un dépôt spécifique avec ou sans pagination.")
     @GetMapping("/depot/{depotId}")
+    @PreAuthorize("@garageAccess.allowed('PART_READ')")
     public ResponseEntity<?> getByDepotId(
             @PathVariable Long depotId,
             @RequestParam(required = false) Integer page,
@@ -92,6 +95,7 @@ public class PieceDetacheController {
     @Operation(summary = "Statistiques des pièces détachées", description = "Retourne le nombre total d'articles, la valeur totale du stock, les stocks critiques et les ruptures.")
     @ApiResponse(responseCode = "200", description = "Statistiques récupérées avec succès")
     @GetMapping("/stats")
+    @PreAuthorize("@garageAccess.allowed('PART_READ')")
     public ResponseEntity<PieceStatsResponse> getStats() {
         return ResponseEntity.ok(pieceDetacheService.getStats());
     }
@@ -103,6 +107,7 @@ public class PieceDetacheController {
             @ApiResponse(responseCode = "400", description = "Pièce introuvable")
     })
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PART_READ')")
     public ResponseEntity<?> getById(@PathVariable Long id) {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.getById(id)));
@@ -117,6 +122,7 @@ public class PieceDetacheController {
             @ApiResponse(responseCode = "400", description = "Données invalides ou numéro de série déjà existant")
     })
     @PostMapping({"", "/create"})
+    @PreAuthorize("@garageAccess.allowed('PART_CREATE')")
     public ResponseEntity<?> create(@RequestBody PieceDetacheRequest request) {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.create(request)));
@@ -131,6 +137,7 @@ public class PieceDetacheController {
             @ApiResponse(responseCode = "400", description = "Données invalides ou pièce introuvable")
     })
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PART_UPDATE')")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody PieceDetacheRequest request) {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.update(id, request)));
@@ -145,6 +152,7 @@ public class PieceDetacheController {
             @ApiResponse(responseCode = "400", description = "Pièce introuvable")
     })
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PART_DELETE')")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         try {
             pieceDetacheService.delete(id);
@@ -162,6 +170,7 @@ public class PieceDetacheController {
             @ApiResponse(responseCode = "400", description = "Pièce introuvable")
     })
     @PutMapping("/{id}/restore")
+    @PreAuthorize("@garageAccess.allowed('PART_ARCHIVE')")
     public ResponseEntity<?> restore(@PathVariable Long id) {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.restore(id)));
@@ -173,6 +182,7 @@ public class PieceDetacheController {
     @Operation(summary = "Historique des mouvements d'une pièce", description = "Retourne tous les mouvements d'une PDP avec pagination, filtrables par type (ENTREE, SORTIE, AJUSTEMENT, INVENTAIRE).")
     @ApiResponse(responseCode = "200", description = "Historique retourné")
     @GetMapping({"/{pieceId}/historique", "/historique/{pieceId}"})
+    @PreAuthorize("@garageAccess.allowed('PART_HISTORY')")
     public ResponseEntity<Page<PieceMouvementListResponse>> historiquePiece(
             @PathVariable Long pieceId,
             @RequestParam(required = false) TypeMouvement type,
@@ -187,6 +197,7 @@ public class PieceDetacheController {
     @Operation(summary = "Historique global des mouvements", description = "Retourne tous les mouvements de stock sur une période donnée avec pagination, avec possibilité de filtrer par mot-clé, pièce, catégorie ou type de mouvement.")
     @ApiResponse(responseCode = "200", description = "Historique retourné")
     @GetMapping("/historique")
+    @PreAuthorize("@garageAccess.allowed('PART_HISTORY')")
     public ResponseEntity<Page<PieceMouvementListResponse>> historiqueGlobal(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime debut,

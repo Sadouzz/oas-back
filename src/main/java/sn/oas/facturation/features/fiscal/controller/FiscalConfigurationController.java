@@ -26,7 +26,7 @@ public class FiscalConfigurationController {
     }
 
     @PutMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_AGENT', 'SUPER_AGENT', 'ROLE_MASTER', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('FISCAL_CONFIGURATION_UPDATE')")
     public ResponseEntity<FiscalConfiguration> update(@Valid @RequestBody FiscalConfigurationRequest request) {
         return ResponseEntity.ok(service.update(request));
     }

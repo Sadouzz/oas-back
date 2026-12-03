@@ -8,6 +8,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.diagnostic.data.enums.StatutDiagnostic;
 import sn.oas.facturation.features.diagnostic.dto.DiagnosticListResponse;
@@ -29,6 +30,7 @@ public class DiagnosticController {
     private final DiagnosticService diagnosticService;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_READ')")
     @Operation(summary = "Lister les diagnostics avec pagination, recherche et filtre par statut")
     public ResponseEntity<Page<DiagnosticListResponse>> getAllDiagnostics(
             @RequestParam(defaultValue = "0") int page,
@@ -40,6 +42,7 @@ public class DiagnosticController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_READ')")
     @Operation(summary = "Récupérer un diagnostic par son identifiant")
     public ResponseEntity<?> getDiagnosticById(@PathVariable Long id) {
         try {
@@ -50,6 +53,7 @@ public class DiagnosticController {
     }
 
     @GetMapping("/ordre-reparation/{ordreReparationId}")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_READ')")
     @Operation(summary = "Récupérer le diagnostic associé à un ordre de réparation")
     public ResponseEntity<?> getDiagnosticByOrdreReparationId(@PathVariable Long ordreReparationId) {
         try {
@@ -61,6 +65,7 @@ public class DiagnosticController {
     }
 
     @PostMapping
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_CREATE')")
     @Operation(summary = "Créer un nouveau diagnostic")
     public ResponseEntity<?> createDiagnostic(@RequestBody DiagnosticRequest request) {
         try {
@@ -75,6 +80,7 @@ public class DiagnosticController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_UPDATE')")
     @Operation(summary = "Mettre à jour un diagnostic existant")
     public ResponseEntity<?> updateDiagnostic(@PathVariable Long id, @RequestBody DiagnosticRequest request) {
         try {
@@ -85,6 +91,7 @@ public class DiagnosticController {
     }
 
     @PatchMapping("/{id}/statut")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_STATUS')")
     @Operation(summary = "Mettre à jour le statut d'un diagnostic")
     public ResponseEntity<?> updateStatut(@PathVariable Long id, @RequestParam StatutDiagnostic statut) {
         try {
@@ -95,6 +102,7 @@ public class DiagnosticController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_DELETE')")
     @Operation(summary = "Supprimer un diagnostic")
     public ResponseEntity<?> deleteDiagnostic(@PathVariable Long id) {
         try {
@@ -108,6 +116,7 @@ public class DiagnosticController {
     // ─── Intégration Stepper / Étape 2 ─────────────────────────────────────
 
     @PostMapping("/step")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_CREATE')")
     @Operation(summary = "Enregistrer ou mettre à jour le diagnostic depuis le formulaire de l'étape 2 (DiagnosticStepDto)")
     public ResponseEntity<?> saveFromStep(@RequestBody DiagnosticStepDto stepDto) {
         try {
@@ -118,6 +127,7 @@ public class DiagnosticController {
     }
 
     @PutMapping("/step/complete")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_UPDATE')")
     @Operation(summary = "Enregistrer et clôturer le diagnostic lors du passage à l'étape suivante")
     public ResponseEntity<?> terminerDepuisEtape(@RequestBody DiagnosticStepDto stepDto) {
         try {
@@ -130,6 +140,7 @@ public class DiagnosticController {
     // ─── Pièces jointes ───────────────────────────────────────────────────
 
     @PostMapping("/{id}/pieces-jointes")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_ATTACH')")
     @Operation(summary = "Ajouter une pièce jointe (photo ou PDF) à un diagnostic")
     public ResponseEntity<?> addPieceJointe(@PathVariable Long id, @RequestBody PieceJointeDiagnosticRequest request) {
         try {
@@ -141,6 +152,7 @@ public class DiagnosticController {
     }
 
     @DeleteMapping("/pieces-jointes/{pieceJointeId}")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_ATTACH')")
     @Operation(summary = "Supprimer une pièce jointe de diagnostic")
     public ResponseEntity<?> deletePieceJointe(@PathVariable Long pieceJointeId) {
         try {
@@ -154,6 +166,7 @@ public class DiagnosticController {
     // ─── Remarques ───────────────────────────────────────────────────────
 
     @PostMapping("/{id}/remarques")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_REMARK')")
     @Operation(summary = "Ajouter une remarque à un diagnostic")
     public ResponseEntity<?> addRemarque(@PathVariable Long id, @RequestBody Map<String, Object> payload) {
         try {
@@ -167,6 +180,7 @@ public class DiagnosticController {
     }
 
     @DeleteMapping("/remarques/{remarqueId}")
+    @PreAuthorize("@garageAccess.allowed('DIAGNOSIS_REMARK')")
     @Operation(summary = "Supprimer une remarque de diagnostic")
     public ResponseEntity<?> deleteRemarque(@PathVariable Long remarqueId) {
         try {

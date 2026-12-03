@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 import sn.oas.facturation.features.auth.dto.request.ChangePasswordRequest;
@@ -95,6 +96,7 @@ public class UserController {
         return ResponseEntity.ok(Map.of("message", "Mot de passe modifié avec succès !"));
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @GetMapping
     @Operation(summary = "Lister tous les utilisateurs ou rechercher par mot-clé avec pagination")
     public ResponseEntity<Page<UserListResponse>> getUsers(
@@ -108,12 +110,14 @@ public class UserController {
         return ResponseEntity.ok(userService.getAllUsers(page, size).map(UserListResponse::from));
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @GetMapping("/all")
     @Operation(summary = "Lister tous les utilisateurs sans pagination")
     public ResponseEntity<List<UserListResponse>> getAllUsers() {
         return ResponseEntity.ok(userService.getAllUsers().stream().map(UserListResponse::from).toList());
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer un utilisateur par son ID")
     public ResponseEntity<?> getUserById(@PathVariable Long id) {
@@ -121,83 +125,112 @@ public class UserController {
             User user = userService.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Utilisateur non trouvé"));
             return ResponseEntity.ok(UserListResponse.from(user));
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
+    @PreAuthorize("hasRole('SUPER_AGENT') or (hasRole('MASTER') and #request.type()?.name() == 'AGENT' "
+            + "and #request.role()?.name() != 'SUPER_AGENT' and #request.role()?.name() != 'MASTER')")
     @PostMapping("/create")
     @Operation(summary = "Créer un nouvel utilisateur")
     public ResponseEntity<?> createUser(@RequestBody @jakarta.validation.Valid RegisterRequest request) {
         try {
             authService.register(request);
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("message", "Compte utilisateur créé avec succès !"));
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @PutMapping("/{id}")
     @Operation(summary = "Mettre à jour un utilisateur")
     public ResponseEntity<?> updateUser(@PathVariable Long id, @RequestBody @jakarta.validation.Valid UserUpdateRequest request) {
         try {
             User updated = userService.updateUser(id, request);
             return ResponseEntity.ok(UserListResponse.from(updated));
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @PatchMapping("/{id}/archive")
     @Operation(summary = "Archiver un utilisateur")
     public ResponseEntity<?> archiveUser(@PathVariable Long id) {
         try {
             userService.archiveUser(id);
             return ResponseEntity.ok(Map.of("message", "Utilisateur archivé avec succès !"));
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @PatchMapping("/{id}/unarchive")
     @Operation(summary = "Désarchiver un utilisateur")
     public ResponseEntity<?> unarchiveUser(@PathVariable Long id) {
         try {
             userService.unarchiveUser(id);
             return ResponseEntity.ok(Map.of("message", "Utilisateur désarchivé avec succès !"));
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @PatchMapping("/{id}/toggle-status")
     @Operation(summary = "Basculer l'état actif/inactif d'un utilisateur")
     public ResponseEntity<?> toggleUserStatus(@PathVariable Long id) {
         try {
             User user = userService.toggleUserStatus(id);
             return ResponseEntity.ok(UserListResponse.from(user));
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un utilisateur")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         try {
             userService.deleteUser(id);
             return ResponseEntity.ok(Map.of("message", "Utilisateur supprimé avec succès !"));
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @GetMapping("/garage-permissions")
+    public List<sn.oas.facturation.features.user.service.GarageAccess.PermissionOption> garagePermissions() {
+        return sn.oas.facturation.features.user.service.GarageAccess.catalog();
+    }
+
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @GetMapping("/roles")
     @Operation(summary = "Lister les rôles disponibles")
     public ResponseEntity<List<String>> getRoles() {
         return ResponseEntity.ok(Arrays.stream(Role.values()).map(Enum::name).toList());
     }
 
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
     @GetMapping("/types")
     @Operation(summary = "Lister les types d'utilisateurs disponibles")
     public ResponseEntity<List<String>> getTypes() {

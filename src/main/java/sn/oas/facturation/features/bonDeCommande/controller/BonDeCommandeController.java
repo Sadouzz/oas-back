@@ -7,6 +7,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.bonDeCommande.dto.BonDeCommandeCreateRequest;
 import sn.oas.facturation.features.bonDeCommande.dto.BonDeCommandeListResponse;
@@ -27,24 +28,28 @@ public class BonDeCommandeController {
 
     private final BonDeCommandeService bonDeCommandeService;
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_CREATE')")
     @PostMapping
     @Operation(summary = "Créer un nouveau bon de commande")
     public ResponseEntity<BonDeCommandeResponse> create(@Valid @RequestBody BonDeCommandeCreateRequest request) {
         return new ResponseEntity<>(BonDeCommandeResponse.from(bonDeCommandeService.create(request)), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_UPDATE')")
     @PutMapping("/{id}")
     @Operation(summary = "Mettre à jour un bon de commande")
     public ResponseEntity<BonDeCommandeResponse> update(@PathVariable Long id, @Valid @RequestBody BonDeCommandeUpdateRequest request) {
         return ResponseEntity.ok(BonDeCommandeResponse.from(bonDeCommandeService.update(id, request)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer un bon de commande par son ID")
     public ResponseEntity<BonDeCommandeResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(BonDeCommandeResponse.from(bonDeCommandeService.getById(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_READ')")
     @GetMapping
     @Operation(summary = "Lister tous les bons de commande ou rechercher par mot-clé")
     public ResponseEntity<?> getAll(
@@ -57,30 +62,35 @@ public class BonDeCommandeController {
         return ResponseEntity.ok(bonDeCommandeService.getAll(page, size).map(BonDeCommandeListResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_READ')")
     @GetMapping("/search")
     @Operation(summary = "Rechercher des bons de commande")
     public ResponseEntity<List<BonDeCommandeListResponse>> search(@RequestParam String keyword) {
         return ResponseEntity.ok(bonDeCommandeService.search(keyword).stream().map(BonDeCommandeListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_READ')")
     @GetMapping("/recent")
     @Operation(summary = "Récupérer les bons de commande récents")
     public ResponseEntity<List<BonDeCommandeListResponse>> getRecentBonDeCommandes() {
         return ResponseEntity.ok(bonDeCommandeService.getRecentBonDeCommandes().stream().map(BonDeCommandeListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_SEND')")
     @PostMapping("/{id}/envoyer")
     @Operation(summary = "Envoyer un bon de commande")
     public ResponseEntity<BonDeCommandeResponse> envoyer(@PathVariable Long id) {
         return ResponseEntity.ok(BonDeCommandeResponse.from(bonDeCommandeService.envoyer(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_RECEIVE')")
     @PostMapping("/{id}/receptionner")
     @Operation(summary = "Réceptionner un bon de commande")
     public ResponseEntity<BonDeCommandeResponse> receptionner(@PathVariable Long id) {
         return ResponseEntity.ok(BonDeCommandeResponse.from(bonDeCommandeService.receptionner(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_RECEIVE')")
     @PostMapping({"/{id}/receptionner-reception", "/{id}/receptionner-livraison"})
     @Operation(summary = "Réceptionner un bon de commande avec les quantités du bon de réception")
     public ResponseEntity<BonDeCommandeResponse> receptionnerAvecReception(
@@ -89,6 +99,7 @@ public class BonDeCommandeController {
         return ResponseEntity.ok(BonDeCommandeResponse.from(bonDeCommandeService.receptionnerAvecQuantites(id, request)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_UPDATE')")
     @PostMapping("/{id}/assigner-fournisseur")
     @Operation(summary = "Assigner un fournisseur à un bon de commande en attente")
     public ResponseEntity<BonDeCommandeResponse> assignerFournisseur(
@@ -97,12 +108,14 @@ public class BonDeCommandeController {
         return ResponseEntity.ok(BonDeCommandeResponse.from(bonDeCommandeService.assignerFournisseur(id, fournisseurId)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_CANCEL')")
     @PostMapping("/{id}/annuler")
     @Operation(summary = "Annuler un bon de commande")
     public ResponseEntity<BonDeCommandeResponse> annuler(@PathVariable Long id) {
         return ResponseEntity.ok(BonDeCommandeResponse.from(bonDeCommandeService.annuler(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un bon de commande")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -110,6 +123,7 @@ public class BonDeCommandeController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('PURCHASE_ORDER_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Générer le PDF d'un bon de commande")
     public ResponseEntity<byte[]> genererPdf(@PathVariable Long id, @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey) {

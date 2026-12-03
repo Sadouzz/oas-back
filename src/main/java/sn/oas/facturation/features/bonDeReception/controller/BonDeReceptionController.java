@@ -10,6 +10,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.bonDeReception.dto.BonDeReceptionCreateRequest;
 import sn.oas.facturation.features.bonDeReception.dto.BonDeReceptionListResponse;
@@ -27,12 +28,14 @@ public class BonDeReceptionController {
 
     private final BonDeReceptionService bonDeReceptionService;
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_CREATE')")
     @PostMapping
     @Operation(summary = "Créer un bon de réception")
     public ResponseEntity<BonDeReceptionResponse> create(@Valid @RequestBody BonDeReceptionCreateRequest request) {
         return new ResponseEntity<>(BonDeReceptionResponse.from(bonDeReceptionService.create(request)), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_UPDATE')")
     @PutMapping("/{id}")
     @Operation(summary = "Mettre à jour un bon de réception")
     public ResponseEntity<BonDeReceptionResponse> update(@PathVariable Long id,
@@ -40,12 +43,14 @@ public class BonDeReceptionController {
         return ResponseEntity.ok(BonDeReceptionResponse.from(bonDeReceptionService.update(id, request)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer un bon de réception par son ID")
     public ResponseEntity<BonDeReceptionResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(BonDeReceptionResponse.from(bonDeReceptionService.getById(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_READ')")
     @GetMapping
     @Operation(summary = "Lister tous les bons de réception ou rechercher par mot-clé avec pagination")
     public ResponseEntity<Page<BonDeReceptionListResponse>> getBonsDeReception(
@@ -59,6 +64,7 @@ public class BonDeReceptionController {
         return ResponseEntity.ok(bonDeReceptionService.getAllBonsDeReception(page, size).map(BonDeReceptionListResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_READ')")
     @GetMapping("/search")
     @Operation(summary = "Rechercher des bons de réception")
     public ResponseEntity<?> search(
@@ -71,12 +77,14 @@ public class BonDeReceptionController {
         return ResponseEntity.ok(bonDeReceptionService.search(keyword).stream().map(BonDeReceptionListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_READ')")
     @GetMapping("/recent")
     @Operation(summary = "Récupérer les bons de réception récents")
     public ResponseEntity<List<BonDeReceptionListResponse>> getRecent() {
         return ResponseEntity.ok(bonDeReceptionService.getRecentBonsDeReception().stream().map(BonDeReceptionListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un bon de réception")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -84,6 +92,7 @@ public class BonDeReceptionController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('GOODS_RECEIPT_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Générer le PDF d'un bon de réception")
     public ResponseEntity<byte[]> generatePdf(@PathVariable Long id, @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey) {

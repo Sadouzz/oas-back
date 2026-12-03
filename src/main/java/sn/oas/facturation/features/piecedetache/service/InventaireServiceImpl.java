@@ -29,6 +29,22 @@ public class InventaireServiceImpl implements InventaireService {
     private final PieceMouvementRepository pieceMouvementRepository;
     private final UserRepository userRepository;
 
+    @Override
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<sn.oas.facturation.features.piecedetache.dto.LigneInventaire> lister(
+            String keyword, int page, int size) {
+        Agent agent = getAgentConnecte();
+        boolean tousGarages = agent.getRole() == sn.oas.facturation.features.user.data.enums.Role.SUPER_AGENT;
+        if (!tousGarages && agent.getGarage() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("Aucun garage associé à votre compte.");
+        }
+        Long garageId = agent.getGarage() == null ? -1L : agent.getGarage().getId();
+        return pieceDetacheRepository.rechercherInventaire(garageId, tousGarages,
+                "%" + keyword.trim().toLowerCase(java.util.Locale.ROOT) + "%",
+                org.springframework.data.domain.PageRequest.of(page, Math.min(size, 100),
+                        org.springframework.data.domain.Sort.by("id").descending()));
+    }
+
     @Transactional
     @Override
     /*@Caching(evict = {
@@ -37,7 +53,13 @@ public class InventaireServiceImpl implements InventaireService {
             @CacheEvict(value = "dashboard_agent_magasin", allEntries = true)
     })*/
     public InventaireResponse compterPiece(InventaireRequest request) {
+        Agent agent = getAgentConnecte();
         PDP pdp = getPDP(request.pieceId());
+        if (agent.getRole() != sn.oas.facturation.features.user.data.enums.Role.SUPER_AGENT
+                && (agent.getGarage() == null || pdp.getGarage() == null
+                    || !agent.getGarage().getId().equals(pdp.getGarage().getId()))) {
+            throw new org.springframework.security.access.AccessDeniedException("Pièce hors du périmètre de votre garage.");
+        }
         validerRequest(request);
 
         Double stockMagasin = pdp.getStockMagasin() != null ? pdp.getStockMagasin() : 0.0;
@@ -56,7 +78,6 @@ public class InventaireServiceImpl implements InventaireService {
             );
         }
 
-        Agent agent = getAgentConnecte();
         Double quantite = Math.abs(ecartMagasin) + Math.abs(ecartAtelier);
 
         pdp.setStockMagasin(request.stockMagasinPhysique());
@@ -80,6 +101,7 @@ public class InventaireServiceImpl implements InventaireService {
                 .numeroSerie(pdp.getReference())
                 .motif("Ajustement suite inventaire physique")
                 .piece(pdp)
+                .garage(pdp.getGarage())
                 .agent(agent)
                 .build());
 
@@ -93,7 +115,7 @@ public class InventaireServiceImpl implements InventaireService {
     }
 
     private PDP getPDP(Long pieceId) {
-        PieceDetache piece = pieceDetacheRepository.findById(pieceId)
+        PieceDetache piece = pieceDetacheRepository.findByIdForUpdate(pieceId)
                 .orElseThrow(() -> new RuntimeException("Pièce introuvable avec l'id : " + pieceId));
         piece = (PieceDetache) org.hibernate.Hibernate.unproxy(piece);
         if (!(piece instanceof PDP pdp)) {

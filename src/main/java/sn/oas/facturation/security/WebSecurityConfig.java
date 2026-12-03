@@ -121,10 +121,6 @@ public class WebSecurityConfig {
                         .hasAnyAuthority("ROLE_AGENT", "AGENT", "ROLE_SUPER_AGENT", "SUPER_AGENT",
                                 "ROLE_MASTER", "MASTER", "ROLE_CHEF_ATELIER", "CHEF_ATELIER",
                                 "ROLE_AGENT_MAGASIN", "AGENT_MAGASIN")
-                        .requestMatchers("/api/ordres-reparation", "/api/ordres-reparation/**")
-                        .hasAnyAuthority("ROLE_AGENT", "AGENT", "ROLE_SUPER_AGENT", "SUPER_AGENT", "ROLE_MASTER", "MASTER",
-                                "ROLE_CHEF_ATELIER", "CHEF_ATELIER")
-
                         .anyRequest().authenticated());
 
         http.addFilterBefore(

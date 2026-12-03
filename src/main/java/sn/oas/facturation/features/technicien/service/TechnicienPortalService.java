@@ -28,6 +28,7 @@ public interface TechnicienPortalService {
     Page<OrdreReparation> getMesOrdresReparation(Technicien technicien, Pageable pageable);
     Page<OrdreReparation> getMesOrdresReparation(Technicien technicien, String keyword, Pageable pageable);
     OrdreReparation getMonOrdreReparation(Technicien technicien, Long ordreReparationId);
+    void signalerFinTravaux(Technicien technicien, Long ordreReparationId);
     void verifierAccesIntervention(Technicien technicien, Long ordreReparationId);
 
     List<PieceJointeDiagnosticResponse> getPiecesJointesDiagnostic(Technicien technicien, Long ordreReparationId, TypePieceJointe type);

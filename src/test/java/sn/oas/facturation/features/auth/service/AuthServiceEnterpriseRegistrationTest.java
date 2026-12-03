@@ -16,6 +16,7 @@ import sn.oas.facturation.features.client.repository.ClientRepository;
 import sn.oas.facturation.features.connectionHistory.service.ConnectionHistoryService;
 import sn.oas.facturation.features.garage.repository.GarageRepository;
 import sn.oas.facturation.features.notification.service.EmailService;
+import sn.oas.facturation.features.notification.service.ClientEmailTemplateService;
 import sn.oas.facturation.features.user.data.entity.User;
 import sn.oas.facturation.features.user.data.enums.TypeUser;
 import sn.oas.facturation.features.user.repository.UserRepository;
@@ -39,6 +40,7 @@ class AuthServiceEnterpriseRegistrationTest {
     @Mock GarageRepository garageRepository;
     @Mock DocumentNumberGeneratorService documentNumberGeneratorService;
     @Mock EmailService emailService;
+    @Mock ClientEmailTemplateService clientEmailTemplateService;
 
     @InjectMocks AuthServiceImpl service;
 

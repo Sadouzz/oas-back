@@ -11,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import sn.oas.facturation.features.auth.dto.request.LoginRequest;
+import sn.oas.facturation.features.auth.dto.request.RegisterRequest;
+import sn.oas.facturation.features.user.data.enums.TypeUser;
 import sn.oas.facturation.features.auth.dto.response.AuthResponse;
 import sn.oas.facturation.features.auth.service.AuthService;
 import sn.oas.facturation.features.user.service.UserService;
@@ -20,6 +22,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class AuthControllerCookieTest {
@@ -109,6 +113,15 @@ class AuthControllerCookieTest {
         assertTrue(refreshCookie.contains("Max-Age=0"));
         assertTrue(refreshCookie.contains("SameSite=None"));
         assertTrue(refreshCookie.contains("Secure"));
+    }
+
+    @Test
+    void publicSignupRejectsAnAgentBeforeRegistration() {
+        RegisterRequest request = mock(RegisterRequest.class);
+        when(request.type()).thenReturn(TypeUser.AGENT);
+
+        assertEquals(403, authController.signup(request).getStatusCode().value());
+        verifyNoInteractions(authService);
     }
 }
 

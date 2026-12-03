@@ -38,7 +38,7 @@ public class TvaDeclarationController {
     private final TvaDeclarationService tvaDeclarationService;
 
     @GetMapping("/declaration")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('VAT_READ')")
     @Operation(
             summary = "Récupérer la déclaration mensuelle de TVA",
             description = "Agrège pour un mois donné (YYYY-MM) les factures vendues, avoirs sur ventes, factures achetées, avoirs TVA achetée, totaux, report du mois précédent et solde.")
@@ -56,7 +56,7 @@ public class TvaDeclarationController {
     }
 
     @GetMapping(value = "/declaration/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('VAT_READ')")
     @Operation(summary = "Exporter / imprimer la liste mensuelle TVA en PDF")
     public ResponseEntity<byte[]> downloadPdf(
             @Parameter(description = "Mois au format YYYY-MM (défaut : mois courant)")
@@ -72,7 +72,7 @@ public class TvaDeclarationController {
     }
 
     @PutMapping("/rapport")
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('VAT_UPDATE')")
     @Operation(summary = "Définir ou corriger manuellement le report de crédit de TVA d'un mois (<= 0)")
     public ResponseEntity<RapportTvaMensuel> updateRapport(@Valid @RequestBody TvaRapportUpdateRequest request) {
         return ResponseEntity.ok(tvaDeclarationService.updateRapport(request));

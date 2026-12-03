@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.client.repository.ClientRepository;
 import sn.oas.facturation.features.client.service.PolitiqueFinanciereClientService;
@@ -399,7 +400,7 @@ public class RendezVousServiceImpl implements RendezVousService {
         if (motifAnnulation == null || motifAnnulation.isBlank()) {
             throw new BadRequestException("Veuillez indiquer le motif de l'annulation.");
         }
-        RendezVous rv = rendezvousRepository.findById(id)
+        RendezVous rv = rendezvousRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous non trouvé avec l'identifiant " + id));
         if (!rv.getClient().getId().equals(client.getId())) {
             throw new ForbiddenException("Accès non autorisé à ce rendez-vous");
@@ -456,7 +457,7 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Transactional(readOnly = true)
     @Override
     public RendezVous getById(Long id) {
-        return rendezvousRepository.findById(id)
+        return rendezvousRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous non trouvé avec l'identifiant " + id));
     }
 
@@ -499,7 +500,7 @@ public class RendezVousServiceImpl implements RendezVousService {
         if (status == RendezVousStatus.REFUSE) {
             status = RendezVousStatus.ANNULE;
         }
-        RendezVous rv = rendezvousRepository.findById(id)
+        RendezVous rv = rendezvousRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous non trouvé avec l'identifiant " + id));
         requireActiveVehicleForAppointmentAction(rv);
 
@@ -574,7 +575,7 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Transactional
     @Override
     public RendezVous validerRendezVous(Long id, List<Long> mecanicienIds) {
-        RendezVous rv = rendezvousRepository.findById(id)
+        RendezVous rv = rendezvousRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous non trouvé avec l'identifiant " + id));
         requireActiveVehicleForAppointmentAction(rv);
         if (rv.getVehicule() == null) {
@@ -593,7 +594,7 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Transactional
     @Override
     public RendezVous updateDate(Long id, LocalDateTime nouvelleDate) {
-        RendezVous rv = rendezvousRepository.findById(id)
+        RendezVous rv = rendezvousRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous non trouvé avec l'identifiant " + id));
         requireActiveVehicleForAppointmentAction(rv);
         if (nouvelleDate == null) {
@@ -617,7 +618,7 @@ public class RendezVousServiceImpl implements RendezVousService {
     @Transactional
     @Override
     public RendezVous updateRendezVous(Long id, RendezVousRequest request) {
-        RendezVous rv = rendezvousRepository.findById(id)
+        RendezVous rv = rendezvousRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Rendez-vous non trouvé avec l'identifiant " + id));
         requireActiveVehicleForAppointmentAction(rv);
         RendezVousStatus ancienStatut = rv.getStatut();

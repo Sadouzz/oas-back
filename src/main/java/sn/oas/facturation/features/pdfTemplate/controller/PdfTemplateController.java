@@ -25,31 +25,31 @@ public class PdfTemplateController {
     private final sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService htmlToPdfService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('PDF_TEMPLATE_READ')")
     public List<PdfTemplateResponse> list(@RequestParam(required = false) String documentType) { return service.list(documentType); }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('PDF_TEMPLATE_CREATE')")
     public PdfTemplateResponse create(Authentication auth, @Valid @RequestBody PdfTemplateWriteRequest request) {
         return service.create(request, currentUser(auth));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('PDF_TEMPLATE_UPDATE')")
     public PdfTemplateResponse revise(@PathVariable Long id, Authentication auth, @Valid @RequestBody PdfTemplateWriteRequest request) {
         return service.revise(id, request, currentUser(auth));
     }
 
     @PostMapping("/{id}/activate")
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('PDF_TEMPLATE_ACTIVATE')")
     public PdfTemplateResponse activate(@PathVariable Long id) { return service.activate(id); }
 
     @PostMapping("/{id}/deactivate")
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('PDF_TEMPLATE_ACTIVATE')")
     public PdfTemplateResponse deactivate(@PathVariable Long id) { return service.deactivate(id); }
 
     @PostMapping(value = "/preview", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('PDF_TEMPLATE_PREVIEW')")
     public ResponseEntity<byte[]> preview(@RequestBody PdfTemplateWriteRequest request) {
         String html = service.renderPreview(request.documentType(), request.layoutKey(), request.blocks(), Map.ofEntries(
                 Map.entry("numero", "FC-2026-0001"), Map.entry("date", "04/10/2026"), Map.entry("agentNom", "FAYE"), Map.entry("clientNom", "Client Exemple"),

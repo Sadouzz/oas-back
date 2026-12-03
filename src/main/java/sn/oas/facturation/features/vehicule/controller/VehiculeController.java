@@ -39,7 +39,7 @@ public class VehiculeController {
     private final ClientService clientService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_READ')")
     @Operation(summary = "Lister tous les véhicules ou rechercher par mot-clé avec pagination")
     public ResponseEntity<Page<VehiculeListResponse>> getVehicules(
             @RequestParam(required = false) String keyword,
@@ -53,7 +53,7 @@ public class VehiculeController {
     }
 
     @GetMapping("/recent")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_READ')")
     @Operation(summary = "Récupérer les véhicules récents")
     public ResponseEntity<List<VehiculeListResponse>> getRecentVehicules() {
         return ResponseEntity
@@ -61,14 +61,14 @@ public class VehiculeController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_READ')")
     @Operation(summary = "Récupérer un véhicule par son ID")
     public ResponseEntity<Vehicule> getVehiculeById(@PathVariable Long id) {
         return ResponseEntity.ok(vehiculeService.getVehiculeById(id));
     }
 
     @GetMapping("/{id}/historique")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_READ')")
     @Operation(
             summary = "Récupérer l'historique complet d'un véhicule",
             description = "Agrège les OR, OT, factures, notes de prix, bons de sortie, bons de livraison, devis prévisionnels et rendez-vous du véhicule avec KPIs et filtrage/pagination optionnels.")
@@ -98,7 +98,7 @@ public class VehiculeController {
     }
 
     @PostMapping({"", "/create"})
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_CREATE')")
     @Operation(summary = "Créer un nouveau véhicule")
     /*@Caching(evict = {
         @CacheEvict(value = "dashboard_super_agent", allEntries = true),
@@ -110,14 +110,14 @@ public class VehiculeController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_UPDATE')")
     @Operation(summary = "Mettre à jour un véhicule")
     public ResponseEntity<Vehicule> updateVehicule(@PathVariable Long id, @jakarta.validation.Valid @RequestBody VehiculeRequest request) {
         return ResponseEntity.ok(vehiculeService.updateVehicule(id, request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_DELETE')")
     @Operation(summary = "Supprimer un véhicule")
 /*@Caching(evict = {
             @CacheEvict(value = "dashboard_super_agent", allEntries = true),
@@ -130,7 +130,7 @@ public class VehiculeController {
     }
 
     @GetMapping("/client/{clientId}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_READ')")
     @Operation(summary = "Récupérer les véhicules d'un client, avec pagination optionnelle")
     public ResponseEntity<?> getVehiculesByClient(@PathVariable Long clientId,
             @RequestParam(required = false) Integer page,
@@ -183,7 +183,7 @@ public class VehiculeController {
     }
 
     @PutMapping("/{id}/activer")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER')")
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_ACTIVATE')")
     @Operation(summary = "Activer un véhicule créé par un client")
     public ResponseEntity<VehiculeListResponse> activerVehicule(@PathVariable Long id) {
         return ResponseEntity.ok(VehiculeListResponse.from(vehiculeService.activerVehicule(id)));

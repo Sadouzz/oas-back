@@ -10,6 +10,8 @@ import sn.oas.facturation.features.garage.data.entity.Garage;
 import sn.oas.facturation.features.garage.repository.GarageRepository;
 import sn.oas.facturation.features.user.data.entity.Agent;
 import sn.oas.facturation.features.user.data.entity.User;
+import sn.oas.facturation.features.user.data.enums.Role;
+import org.springframework.security.access.AccessDeniedException;
 import sn.oas.facturation.features.user.dto.request.UserUpdateRequest;
 import sn.oas.facturation.features.user.dto.response.CreateUserResponse;
 
@@ -44,38 +46,44 @@ public class UserServiceImpl implements UserService{
 
     @Override
     public List<User> getAllUsers() {
-        List<User> users = userRepository.findAll();
-        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && !auth.getName().equals("anonymousUser")) {
-            boolean isMaster = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_MASTER") || a.getAuthority().equals("MASTER"));
-            if (isMaster) {
-                // Récupérer le garage du MASTER connecté
-                Optional<User> currentUserOpt = userRepository.findByUsername(auth.getName());
-                if (currentUserOpt.isPresent() && currentUserOpt.get() instanceof Agent currentAgent && currentAgent.getGarage() != null) {
-                    Long masterGarageId = currentAgent.getGarage().getId();
-                    return users.stream().filter(u -> {
-                        if (u instanceof Agent a) {
-                            return a.getGarage() != null && a.getGarage().getId().equals(masterGarageId);
-                        }
-                        // Pour les autres types d'utilisateurs (ex: Super Agent sans garage, ou Client), on peut les masquer ou les afficher
-                        return false; 
-                    }).toList();
-                }
-            }
+        Long garageId = masterGarageId();
+        return garageId == null ? userRepository.findAll() : userRepository.findGarageAgents(garageId);
+    }
+
+    private Long masterGarageId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities().stream().noneMatch(
+                authority -> List.of("ROLE_MASTER", "MASTER").contains(authority.getAuthority()))) {
+            return null;
         }
-        return users;
+        if (getCurrentUser() instanceof Agent master && master.getGarage() != null) {
+            return master.getGarage().getId();
+        }
+        throw new AccessDeniedException("Aucun garage associé à ce compte Master.");
     }
 
     @Override
     public Optional<User> findById(Long id) {
-        return userRepository.findById(id);
+        Long garageId = masterGarageId();
+        return userRepository.findById(id).filter(user -> garageId == null
+                || user instanceof Agent agent && agent.getGarage() != null
+                && garageId.equals(agent.getGarage().getId()));
+    }
+
+    private User findManagedUser(Long id) {
+        User user = findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur non trouvé"));
+        if (masterGarageId() != null && user instanceof Agent agent
+                && (agent.getRole() == Role.MASTER || agent.getRole() == Role.SUPER_AGENT)) {
+            throw new AccessDeniedException("Ce compte relève de la gestion du super-agent.");
+        }
+        return user;
     }
 
     @Transactional
     @Override
     public User updateUser(Long id, UserUpdateRequest request) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
+        User user = findManagedUser(id);
 
         if (request.phone() != null) user.setPhone(request.phone());
         if (request.firstName() != null) user.setFirstName(request.firstName());
@@ -83,19 +91,19 @@ public class UserServiceImpl implements UserService{
         if (request.email() != null) user.setEmail(request.email());
 
         if (user instanceof Agent agent) {
+            Long garageId = masterGarageId();
             if (request.role() != null) {
+                if (garageId != null && (request.role() == Role.MASTER || request.role() == Role.SUPER_AGENT)) {
+                    throw new AccessDeniedException("Ce rôle relève de la gestion du super-agent.");
+                }
                 agent.setRole(request.role());
             }
-            org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-            boolean isMaster = false;
-            if (auth != null && auth.isAuthenticated() && !auth.getName().equals("anonymousUser")) {
-                isMaster = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_MASTER") || a.getAuthority().equals("MASTER"));
-            }
-            if (!isMaster && request.garageId() != null) {
+            if (garageId == null && request.garageId() != null) {
                 Garage garage = garageRepository.findById(request.garageId())
                         .orElseThrow(() -> new IllegalArgumentException("Garage non trouvé"));
                 agent.setGarage(garage);
             }
+            GarageAccess.update(agent, request.permissionOverrides());
         }
 
         return userRepository.save(user);
@@ -104,8 +112,7 @@ public class UserServiceImpl implements UserService{
     @Transactional
     @Override
     public void archiveUser(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
+        User user = findManagedUser(id);
         user.setEnabled(false);
         userRepository.save(user);
     }
@@ -113,8 +120,7 @@ public class UserServiceImpl implements UserService{
     @Transactional
     @Override
     public void unarchiveUser(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Utilisateur non trouvé"));
+        User user = findManagedUser(id);
         user.setEnabled(true);
         userRepository.save(user);
     }
@@ -122,10 +128,7 @@ public class UserServiceImpl implements UserService{
     @Transactional
     @Override
     public void deleteUser(Long id) {
-        if (!userRepository.existsById(id)) {
-            throw new RuntimeException("Utilisateur non trouvé");
-        }
-        userRepository.deleteById(id);
+        userRepository.delete(findManagedUser(id));
     }
 
     @Override
@@ -181,12 +184,19 @@ public class UserServiceImpl implements UserService{
     @Override
     public Page<User> getAllUsers(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
-        return userRepository.findAll(pageable);
+        Long garageId = masterGarageId();
+        return garageId == null ? userRepository.findAll(pageable)
+                : userRepository.findGarageAgents(garageId, pageable);
     }
 
     @Override
     public Page<User> searchUsers(String keyword, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+        Long garageId = masterGarageId();
+        if (garageId != null) {
+            return keyword == null || keyword.isBlank() ? userRepository.findGarageAgents(garageId, pageable)
+                    : userRepository.searchGarageAgents(garageId, keyword.trim(), pageable);
+        }
         if (keyword != null && !keyword.trim().isEmpty()) {
             return userRepository.searchUsers(keyword.trim(), pageable);
         }
@@ -233,8 +243,7 @@ public class UserServiceImpl implements UserService{
     @Transactional
     @Override
     public User toggleUserStatus(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur non trouvé avec l'id : " + id));
+        User user = findManagedUser(id);
         user.setEnabled(!user.isEnabled());
         return userRepository.save(user);
     }

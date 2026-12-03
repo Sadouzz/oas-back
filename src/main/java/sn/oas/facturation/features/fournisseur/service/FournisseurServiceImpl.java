@@ -2,6 +2,7 @@ package sn.oas.facturation.features.fournisseur.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.fournisseur.data.entity.Fournisseur;
 import sn.oas.facturation.features.fournisseur.dto.FournisseurRequest;
 import sn.oas.facturation.features.fournisseur.repository.FournisseurRepository;
@@ -48,13 +49,13 @@ public class FournisseurServiceImpl implements FournisseurService{
 
     @Override
     public Fournisseur getFournisseurById(Long id) {
-        return fournisseurRepository.findById(id)
+        return fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
     }
 
     @Override
     public Fournisseur updateFournisseur(Long id, FournisseurRequest request) {
-        Fournisseur fournisseur = fournisseurRepository.findById(id)
+        Fournisseur fournisseur = fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
         if (fournisseur.isArchived()) {
             throw new RuntimeException("Impossible de modifier un fournisseur archivé");
@@ -67,7 +68,7 @@ public class FournisseurServiceImpl implements FournisseurService{
 
     @Override
     public void archiveFournisseur(Long id) {
-        Fournisseur fournisseur = fournisseurRepository.findById(id)
+        Fournisseur fournisseur = fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
         if (fournisseur.isArchived()) {
             throw new RuntimeException("Fournisseur déjà archivé");
@@ -78,7 +79,7 @@ public class FournisseurServiceImpl implements FournisseurService{
 
     @Override
     public void unarchiveFournisseur(Long id) {
-        Fournisseur fournisseur = fournisseurRepository.findById(id)
+        Fournisseur fournisseur = fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
         if (!fournisseur.isArchived()) {
             throw new RuntimeException("Fournisseur déjà actif");

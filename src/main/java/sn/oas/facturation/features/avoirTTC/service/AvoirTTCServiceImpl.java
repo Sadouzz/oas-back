@@ -4,6 +4,7 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
 import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 import lombok.RequiredArgsConstructor;
@@ -142,7 +143,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
                 boolean isCustom = Boolean.TRUE.equals(lpReq.getIsCustom()) || lpReq.getPieceId() == null;
 
                 if (lpReq.getPieceId() != null) {
-                    PieceDetache pd = pieceDetacheRepository.findById(lpReq.getPieceId()).orElse(null);
+                    PieceDetache pd = pieceDetacheRepository.findById(lpReq.getPieceId()).map(GarageAccess::inCurrentGarage).orElse(null);
                     if (pd instanceof PDP p) {
                         pdp = p;
                         if (designationPds == null || designationPds.isBlank()) {
@@ -245,7 +246,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     @Override
     @Transactional(readOnly = true)
     public AvoirTTC getById(Long id) {
-        return avoirTTCRepository.findById(id)
+        return avoirTTCRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
     }
 
@@ -287,6 +288,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
         if (!avoirTTCRepository.existsById(id)) {
             throw new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id);
         }
+        getById(id);
         avoirTTCRepository.deleteById(id);
     }
 
@@ -301,7 +303,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     public byte[] generatePdf(Long id, String layoutKey) {
         String layout = PdfLayout.normalize(layoutKey);
         boolean withHeader = PdfLayout.AVEC_ENTETE.equals(layout);
-        AvoirTTC a = avoirTTCRepository.findById(id)
+        AvoirTTC a = avoirTTCRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
 
         Vehicule templateVehicle = a.getVehicule() != null ? a.getVehicule()

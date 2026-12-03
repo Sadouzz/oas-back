@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
 import sn.oas.facturation.features.pdfGenerator.service.ProformaGenerator;
 import sn.oas.facturation.features.auth.service.AuthService;
@@ -202,6 +203,7 @@ public class ProformaServiceImpl implements ProformaService {
         OrdreReparation ordreReparation = null;
         if (request.getOrdreReparationId() != null) {
             ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId())
+                    .map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new IllegalArgumentException("Fiche Atelier non trouvée avec l'id : " + request.getOrdreReparationId()));
             Client proprietaireOrdre = ordreReparation.getClient() != null ? ordreReparation.getClient()
                     : ordreReparation.getVehicule() == null ? null : ordreReparation.getVehicule().getClient();
@@ -242,7 +244,8 @@ public class ProformaServiceImpl implements ProformaService {
                     if (prix == null) prix = 0;
                 } else {
                     PieceDetache piece = pieceDetacheRepository.findById(p.getPieceId())
-                            .orElseThrow(() -> new RuntimeException("Pièce non trouvée"));
+                            .map(GarageAccess::inCurrentGarage)
+                    .orElseThrow(() -> new RuntimeException("Pièce non trouvée"));
                     pieceUnproxied = (PieceDetache) org.hibernate.Hibernate.unproxy(piece);
                     prix = (int) Math.round(cataloguePiecePricingPolicy.resolveForDocument(
                             pieceUnproxied, prix == null ? null : prix.doubleValue()));
@@ -322,6 +325,7 @@ public class ProformaServiceImpl implements ProformaService {
     public Proforma update(Long id, ProformaUpdateRequest request) {
         log.info("Mise à jour du proforma id: {}", id);
         Proforma proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new IllegalArgumentException("Proforma non trouvé avec l'id : " + id));
         if (proforma.getStatut() == StatutFacturation.CONVERTIE) {
             throw new sn.oas.facturation.shared.exception.ResourceAlreadyExistsException(
@@ -414,7 +418,8 @@ public class ProformaServiceImpl implements ProformaService {
                         if (prix == null) prix = 0;
                     } else {
                         PieceDetache piece = pieceDetacheRepository.findById(lReq.getPieceId())
-                                .orElseThrow(() -> new RuntimeException("Pièce non trouvée"));
+                                .map(GarageAccess::inCurrentGarage)
+                    .orElseThrow(() -> new RuntimeException("Pièce non trouvée"));
                         pieceUnproxied = (PieceDetache) org.hibernate.Hibernate.unproxy(piece);
                         java.util.ArrayDeque<Integer> prixHistoriqueQueue = conserverPrixHistorique
                                 ? prixHistoriquesParPiece.get(pieceUnproxied.getId()) : null;
@@ -521,6 +526,7 @@ public class ProformaServiceImpl implements ProformaService {
     @Transactional(readOnly = true)
     public Proforma getById(Long id) {
         return proformaRepository.findById(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
     }
 
@@ -554,6 +560,7 @@ public class ProformaServiceImpl implements ProformaService {
     @Transactional(readOnly = true)
     public Proforma getByOrdreReparationId(Long ordreReparationId) {
         return proformaRepository.findByOrdreReparationId(ordreReparationId)
+                .map(GarageAccess::inCurrentGarage)
                 .orElse(null);
     }
 
@@ -567,6 +574,7 @@ public class ProformaServiceImpl implements ProformaService {
     @Transactional
     public void delete(Long id) {
         Proforma proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         if (proforma.getStatut() == StatutFacturation.CONVERTIE
                 || factureRepository.findFirstByProformaId(id).isPresent()) {
@@ -581,11 +589,13 @@ public class ProformaServiceImpl implements ProformaService {
     public Proforma valider(Long id) {
         log.info("Validation du proforma id: {}", id);
         Proforma initial = proformaRepository.findById(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         OrdreReparation ordreReparation = initial.getOrdreReparation() == null ? null
                 : ordreReparationRepository.findByIdForFacturation(initial.getOrdreReparation().getId())
                         .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable pour ce proforma."));
         Proforma proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         if (proforma.getStatut() == StatutFacturation.CONVERTIE) {
             throw new sn.oas.facturation.shared.exception.BadRequestException("Ce proforma est déjà converti en facture.");
@@ -605,6 +615,7 @@ public class ProformaServiceImpl implements ProformaService {
     public Proforma validerEnvoi(Long id) {
         log.info("Validation et envoi au client du proforma id: {}", id);
         Proforma proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         if (proforma.getStatut() == StatutFacturation.CONVERTIE) {
             throw new sn.oas.facturation.shared.exception.BadRequestException("Ce proforma est déjà converti en facture.");
@@ -643,6 +654,7 @@ public class ProformaServiceImpl implements ProformaService {
     @Transactional
     public ProformaEmailSendResponse envoyerParEmailAvecDecision(Long id, String emailSaisi) {
         Proforma proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         if (proforma.getStatut() == StatutFacturation.ACCEPTE
                 || proforma.getStatut() == StatutFacturation.CONVERTIE
@@ -775,6 +787,7 @@ public class ProformaServiceImpl implements ProformaService {
     @Transactional(readOnly = true)
     public byte[] generatePdf(Long id, String layoutKey) {
         Proforma p = proformaRepository.findById(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         return proformaGenerator.genererProformaPdf(p, layoutKey);
     }
@@ -784,6 +797,7 @@ public class ProformaServiceImpl implements ProformaService {
     public Facture convertToFacture(Long id) {
         log.info("Conversion du proforma id: {} en facture finale", id);
         Proforma proforma = proformaRepository.findById(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
 
         if (proforma.getOrdreReparation() != null) {
@@ -794,6 +808,7 @@ public class ProformaServiceImpl implements ProformaService {
                     "Pour un ordre de réparation, convertissez le bon de livraison en facture. Le proforma seul ne peut pas créer la facture.");
         }
         proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         if (proforma.getStatut() != StatutFacturation.ACCEPTE) {
             throw new sn.oas.facturation.shared.exception.BadRequestException(
@@ -928,12 +943,14 @@ public class ProformaServiceImpl implements ProformaService {
     public Proforma clientValider(Client client, Long id) {
         log.info("Validation du proforma id: {} par le client: {}", id, client.getId());
         Proforma initial = proformaRepository.findById(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
         assertClientOwnsVisibleProforma(client, initial);
         OrdreReparation ordreReparation = initial.getOrdreReparation() == null ? null
                 : ordreReparationRepository.findByIdForFacturation(initial.getOrdreReparation().getId())
                         .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable pour ce proforma."));
         Proforma proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
 
         if (proforma.getStatut() == StatutFacturation.CONVERTIE) {
@@ -963,6 +980,7 @@ public class ProformaServiceImpl implements ProformaService {
     public Proforma clientRefuser(Client client, Long id) {
         log.info("Refus du proforma id: {} par le client: {}", id, client.getId());
         Proforma proforma = proformaRepository.findByIdForFactureConversion(id)
+                .map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma non trouvé avec l'id : " + id));
 
         assertClientOwnsVisibleProforma(client, proforma);

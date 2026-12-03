@@ -27,5 +27,15 @@ public record RegisterRequest(
         String numeroEntreprise,
         String emailEntreprise,
         @ValidPhone String telephoneEntreprise,
-        String adresseEntreprise
-) {}
+        String adresseEntreprise,
+        java.util.Map<sn.oas.facturation.features.user.data.enums.GaragePermission, Boolean> permissionOverrides
+) {
+    public RegisterRequest(String matricule, String phone, String username, String firstName, String lastName,
+            String email, String password, String confirmPassword, TypeUser type, Role role, Long garageId,
+            String adresse, SpecialiteTechnicien specialite, TypeClient typeClient, String raisonSociale,
+            String numeroEntreprise, String emailEntreprise, String telephoneEntreprise, String adresseEntreprise) {
+        this(matricule, phone, username, firstName, lastName, email, password, confirmPassword, type, role, garageId,
+                adresse, specialite, typeClient, raisonSociale, numeroEntreprise, emailEntreprise, telephoneEntreprise,
+                adresseEntreprise, null);
+    }
+}

@@ -10,6 +10,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.bonDeCommande.data.entity.BonDeCommande;
 import sn.oas.facturation.features.bonDeCommande.data.entity.LigneBonDeCommandePiece;
@@ -92,7 +93,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
 
         Fournisseur fournisseur = null;
         if (request.getFournisseurId() != null) {
-            fournisseur = fournisseurRepository.findById(request.getFournisseurId())
+            fournisseur = fournisseurRepository.findById(request.getFournisseurId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new RuntimeException(
                             "Fournisseur non trouvé avec l'id " + request.getFournisseurId()));
         }
@@ -107,7 +108,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
 
         OrdreReparation ordreReparation = null;
         if (request.getOrdreReparationId() != null) {
-            ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId()).orElse(null);
+            ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId()).map(GarageAccess::inCurrentGarage).orElse(null);
         }
 
         BonDeCommande bonDeCommande = BonDeCommande.builder()
@@ -171,7 +172,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
                 .build();
 
         if (ligneReq.getPieceDetacheeId() != null) {
-            PieceDetache piece = pieceDetacheRepository.findById(ligneReq.getPieceDetacheeId())
+            PieceDetache piece = pieceDetacheRepository.findById(ligneReq.getPieceDetacheeId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException(
                             "Pièce détachée non trouvée avec l'id " + ligneReq.getPieceDetacheeId()));
             ligne.setPieceDetachee(piece);
@@ -219,7 +220,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Transactional
     public BonDeCommande update(Long id, BonDeCommandeUpdateRequest request) {
         log.info("Mise à jour du bon de commande id: {}", id);
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
         BigDecimal tauxTvaHistorique = bonDeCommande.getMontantHT() != null && bonDeCommande.getMontantHT().signum() > 0
                 && bonDeCommande.getMontantTVA() != null
@@ -232,7 +233,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
         sn.oas.facturation.features.vehicule.service.VehiculeActivationPolicy.requireActive(bonDeCommande.getVehicule());
 
         if (request.getFournisseurId() != null) {
-            Fournisseur fournisseur = fournisseurRepository.findById(request.getFournisseurId())
+            Fournisseur fournisseur = fournisseurRepository.findById(request.getFournisseurId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Fournisseur non trouvé avec l'id : " + request.getFournisseurId()));
             bonDeCommande.setFournisseur(fournisseur);
         } else {
@@ -292,7 +293,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
                     ligne.setPrixUnitaire(BigDecimal.valueOf(ligneReq.getPrixUnitaire()));
                     ligne.setMontant(BigDecimal.valueOf(ligneReq.getQuantite() * ligneReq.getPrixUnitaire()));
                     if (ligneReq.getPieceDetacheeId() != null) {
-                        PieceDetache piece = pieceDetacheRepository.findById(ligneReq.getPieceDetacheeId())
+                        PieceDetache piece = pieceDetacheRepository.findById(ligneReq.getPieceDetacheeId()).map(GarageAccess::inCurrentGarage)
                                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Pièce détachée non trouvée avec l'id : " + ligneReq.getPieceDetacheeId()));
                         ligne.setPieceDetachee(piece);
                         ligne.setDesignationPds(null);
@@ -333,7 +334,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
 
     @Override
     public BonDeCommande getById(Long id) {
-        return bonDeCommandeRepository.findById(id)
+        return bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
     }
 
@@ -379,7 +380,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Override
     @Transactional
     public BonDeCommande envoyer(Long id) {
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
 
         if (bonDeCommande.getStatut() != StatutBonCommande.EN_ATTENTE) {
@@ -401,7 +402,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Override
     @Transactional
     public BonDeCommande receptionner(Long id) {
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Bon de commande non trouvé"));
 
         if (bonDeCommande.getStatut() != StatutBonCommande.ENVOYE) {
@@ -438,7 +439,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Override
     @Transactional
     public BonDeCommande receptionnerAvecQuantites(Long id, ReceptionBonDeCommandeRequest request) {
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
 
         if (bonDeCommande.getStatut() != StatutBonCommande.ENVOYE
@@ -545,12 +546,12 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Override
     @Transactional
     public BonDeCommande assignerFournisseur(Long id, Long fournisseurId) {
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
         if (bonDeCommande.getStatut() != StatutBonCommande.EN_ATTENTE) {
             throw new sn.oas.facturation.shared.exception.BadRequestException("Le fournisseur ne peut être modifié que sur un bon en attente.");
         }
-        Fournisseur fournisseur = fournisseurRepository.findById(fournisseurId)
+        Fournisseur fournisseur = fournisseurRepository.findById(fournisseurId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Fournisseur non trouvé avec l'id : " + fournisseurId));
         bonDeCommande.setFournisseur(fournisseur);
         bonDeCommande.setDateModification(LocalDateTime.now());
@@ -560,7 +561,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Override
     @Transactional
     public BonDeCommande annuler(Long id) {
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
 
         if (bonDeCommande.getStatut() == StatutBonCommande.RECU) {
@@ -581,7 +582,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Override
     @Transactional
     public void delete(Long id) {
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
 
         boolean receptionCommencee = bonDeCommande.getStatut() == StatutBonCommande.RECU
@@ -605,7 +606,7 @@ public class BonDeCommandeServiceImpl implements BonDeCommandeService {
     @Override
     @Transactional(readOnly = true)
     public byte[] generatePdf(Long id, String layoutKey) {
-        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id)
+        BonDeCommande bonDeCommande = bonDeCommandeRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de commande non trouvé avec l'id : " + id));
         // Accéder à la collection pour forcer le chargement paresseux (lazy loading) si
         // nécessaire

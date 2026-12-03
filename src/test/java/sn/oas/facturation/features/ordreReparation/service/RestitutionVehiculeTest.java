@@ -1,6 +1,7 @@
 package sn.oas.facturation.features.ordreReparation.service;
 
 import org.junit.jupiter.api.Test;
+import sn.oas.facturation.features.ordreTravail.repository.OrdreTravailRepository;
 import sn.oas.facturation.features.diagnostic.data.entity.Diagnostic;
 import sn.oas.facturation.features.diagnostic.data.enums.StatutDiagnostic;
 import sn.oas.facturation.features.diagnostic.repository.DiagnosticRepository;
@@ -30,6 +31,9 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class RestitutionVehiculeTest {
+    @Mock
+    private OrdreTravailRepository ordreTravailRepository;
+
     @Mock OrdreReparationRepository ordreRepository;
     @Mock FicheAtelierRepository ficheRepository;
     @Mock BonDeLivraisonRepository bonDeLivraisonRepository;

@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.depot_pieces.data.entity.Depot;
 import sn.oas.facturation.features.depot_pieces.dto.request.DepotRequest;
@@ -25,6 +26,7 @@ public class DepotController {
     private final DepotService depotService;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('WAREHOUSE_READ')")
     @Operation(summary = "Récupérer la liste des dépôts (paginée ou complète)")
     public ResponseEntity<?> getAll(
             @RequestParam(required = false) String keyword,
@@ -53,12 +55,14 @@ public class DepotController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WAREHOUSE_READ')")
     @Operation(summary = "Récupérer un dépôt par son ID")
     public ResponseEntity<DepotResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(DepotResponse.from(depotService.getDepotById(id)));
     }
 
     @PostMapping
+    @PreAuthorize("@garageAccess.allowed('WAREHOUSE_CREATE')")
     @Operation(summary = "Créer un nouveau dépôt")
     public ResponseEntity<DepotResponse> create(@Valid @RequestBody DepotRequest request) {
         Depot created = depotService.createDepot(request);
@@ -66,6 +70,7 @@ public class DepotController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WAREHOUSE_UPDATE')")
     @Operation(summary = "Mettre à jour un dépôt")
     public ResponseEntity<DepotResponse> update(@PathVariable Long id, @Valid @RequestBody DepotRequest request) {
         Depot updated = depotService.updateDepot(id, request);
@@ -73,6 +78,7 @@ public class DepotController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WAREHOUSE_DELETE')")
     @Operation(summary = "Supprimer un dépôt")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         depotService.deleteDepot(id);

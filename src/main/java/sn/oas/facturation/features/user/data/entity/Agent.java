@@ -16,6 +16,9 @@ import org.hibernate.annotations.ParamDef;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import sn.oas.facturation.features.user.data.enums.GaragePermission;
 
 @Entity
 @DiscriminatorValue("AGENT")
@@ -36,6 +39,23 @@ public class Agent extends User{
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "garage_id")
     private Garage garage;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "agent_permission_overrides", joinColumns = @JoinColumn(name = "agent_id"))
+    @MapKeyColumn(name = "permission")
+    @MapKeyEnumerated(EnumType.STRING)
+    @Column(name = "allowed", nullable = false)
+    @Builder.Default
+    private Map<GaragePermission, Boolean> permissionOverrides = new HashMap<>();
+
+    public boolean hasPermission(GaragePermission permission) {
+        if (role == null || permission.globalWrite() && !permission.defaultRoles().contains(role)) return false;
+        Boolean override = permissionOverrides.get(permission);
+        return override == null ? permission.defaultRoles().contains(role) : override;
+    }
 
     /** Signature réutilisable, chiffrée côté application et jamais incluse dans les DTO utilisateur. */
     @JsonIgnore

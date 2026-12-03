@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.client.repository.ClientRepository;
 import sn.oas.facturation.features.client.service.PolitiqueFinanciereClientService;
@@ -115,7 +116,7 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
 
         RendezVous rendezVous = null;
         if (request.getRendezVousId() != null) {
-            rendezVous = rendezVousRepository.findById(request.getRendezVousId())
+            rendezVous = rendezVousRepository.findById(request.getRendezVousId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Rendez-vous non trouvé avec l'id : " + request.getRendezVousId()));
             if (rendezVous.getClient() == null || !client.getId().equals(rendezVous.getClient().getId())
@@ -186,7 +187,7 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
     @Transactional
     @Override
     public FicheAtelier update(Long id, FicheAtelierRequest request) {
-        FicheAtelier fiche = ficheAtelierRepository.findById(id)
+        FicheAtelier fiche = ficheAtelierRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Fiche Atelier non trouvée avec l'id : " + id));
 
@@ -211,7 +212,7 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
     @Transactional(readOnly = true)
     @Override
     public FicheAtelier getById(Long id) {
-        return ficheAtelierRepository.findById(id)
+        return ficheAtelierRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Fiche Atelier non trouvée avec l'id : " + id));
     }
@@ -246,7 +247,7 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
     @Transactional
     @Override
     public void delete(Long id) {
-        FicheAtelier fiche = ficheAtelierRepository.findById(id)
+        FicheAtelier fiche = ficheAtelierRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Fiche Atelier non trouvée avec l'id : " + id));
         if (fiche.getRendezVous() != null) {
             RendezVous rv = fiche.getRendezVous();
@@ -261,14 +262,14 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
     @Override
     @Transactional
     public FicheAtelier signForExit(Long id, String signature) {
-        FicheAtelier fiche = ficheAtelierRepository.findById(id)
+        FicheAtelier fiche = ficheAtelierRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Fiche atelier non trouvée avec l'id : " + id));
         if (fiche.getOrdreReparation() == null) {
             throw new BadRequestException("Aucun ordre de réparation associé à cette fiche.");
         }
         ordreReparationService.restituerVehicule(fiche.getOrdreReparation().getId(), signature, 1);
-        return ficheAtelierRepository.findById(id).orElseThrow();
+        return ficheAtelierRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow();
     }
 
     @Override 

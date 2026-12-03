@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.pdfGenerator.service.DevisPrevisionnelGenerator;
 import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
 
@@ -68,13 +69,13 @@ public class DevisPrevisionnelServiceImpl implements DevisPrevisionnelService {
 
         FicheAtelier ficheAtelier = null;
         if (request.ficheAtelierId() != null) {
-            ficheAtelier = ficheAtelierRepository.findById(request.ficheAtelierId())
+            ficheAtelier = ficheAtelierRepository.findById(request.ficheAtelierId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Fiche atelier introuvable avec l'id : " + request.ficheAtelierId()));
         }
 
         OrdreReparation ordreReparation = null;
         if (request.ordreReparationId() != null) {
-            ordreReparation = ordreReparationRepository.findById(request.ordreReparationId())
+            ordreReparation = ordreReparationRepository.findById(request.ordreReparationId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable avec l'id : " + request.ordreReparationId()));
             if (ficheAtelier == null && ordreReparation.getFicheAtelier() != null) {
                 ficheAtelier = ordreReparation.getFicheAtelier();
@@ -179,13 +180,13 @@ public class DevisPrevisionnelServiceImpl implements DevisPrevisionnelService {
 
         FicheAtelier ficheAtelier = devis.getFicheAtelier();
         if (request.ficheAtelierId() != null) {
-            ficheAtelier = ficheAtelierRepository.findById(request.ficheAtelierId())
+            ficheAtelier = ficheAtelierRepository.findById(request.ficheAtelierId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Fiche atelier introuvable avec l'id : " + request.ficheAtelierId()));
             devis.setFicheAtelier(ficheAtelier);
         }
 
         if (request.ordreReparationId() != null) {
-            OrdreReparation or = ordreReparationRepository.findById(request.ordreReparationId())
+            OrdreReparation or = ordreReparationRepository.findById(request.ordreReparationId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable avec l'id : " + request.ordreReparationId()));
             devis.setOrdreReparation(or);
         }
@@ -250,7 +251,7 @@ public class DevisPrevisionnelServiceImpl implements DevisPrevisionnelService {
         if (id == null) {
             throw new BadRequestException("L'identifiant du devis est obligatoire");
         }
-        return devisPrevisionnelRepository.findById(id)
+        return devisPrevisionnelRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Devis prévisionnel introuvable avec l'id : " + id));
     }
 

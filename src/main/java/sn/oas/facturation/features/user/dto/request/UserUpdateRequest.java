@@ -9,5 +9,10 @@ public record UserUpdateRequest(
         String lastName,
         String email,
         Role role,
-        Long garageId
-) {}
+        Long garageId,
+        java.util.Map<sn.oas.facturation.features.user.data.enums.GaragePermission, Boolean> permissionOverrides
+) {
+    public UserUpdateRequest(String phone, String firstName, String lastName, String email, Role role, Long garageId) {
+        this(phone, firstName, lastName, email, role, garageId, null);
+    }
+}

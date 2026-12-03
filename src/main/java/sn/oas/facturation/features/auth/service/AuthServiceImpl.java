@@ -85,7 +85,7 @@ public class AuthServiceImpl implements AuthService {
                         clientEmailTemplateService.nouvelleConnexion(user.getFirstName(), ip));
             }
             
-            return AuthResponse.of(accessToken, refreshToken, userDetails.getUsername(), role, garageId, garageName);
+            return AuthResponse.of(accessToken, refreshToken, userDetails.getUsername(), role, garageId, garageName).withPermissions(user);
         } catch (AuthenticationException e) {
             connectionHistoryService.saveConnectionLog(request.username(), ip, "FAILED");
             throw new BadCredentialsException("Username ou mot de passe incorrect");
@@ -124,7 +124,7 @@ public class AuthServiceImpl implements AuthService {
             garageName = technicien.getGarage().getNom();
         }
 
-        return AuthResponse.of(newAccessToken, newRefreshToken, user.getUsername(), role, garageId, garageName);
+        return AuthResponse.of(newAccessToken, newRefreshToken, user.getUsername(), role, garageId, garageName).withPermissions(user);
     }
 
     @Override
@@ -188,6 +188,10 @@ public class AuthServiceImpl implements AuthService {
                         .orElse(null);
                 if (currentUser instanceof Agent currentAgent && currentAgent.getRole() == Role.MASTER) {
                     garage = currentAgent.getGarage();
+                    if (garage == null) {
+                        throw new org.springframework.security.access.AccessDeniedException(
+                                "Aucun garage associé à ce compte Master.");
+                    }
                 }
             }
             if (garage == null && request.garageId() != null) {
@@ -230,12 +234,7 @@ public class AuthServiceImpl implements AuthService {
                     .adresseEntreprise(clientType == TypeClient.ENTREPRISE ? request.adresseEntreprise().trim() : null)
                     .build();
         } else if (request.type() == TypeUser.TECHNICIEN) {
-            // Garde-fou de sécurité : un compte technicien ne peut être créé que par un membre
-            // du staff authentifié (SUPER_AGENT, MASTER ou CHEF_ATELIER — le même périmètre
-            // que le garde de route du frontend gestion/techniciens). AuthController.signup()
-            // rejette déjà explicitement type=TECHNICIEN pour l'inscription publique ; ce
-            // contrôle est la défense en profondeur côté service, quel que soit l'appelant
-            // (y compris un futur endpoint qui oublierait le filtrage par route).
+            // La création d’un compte interne relève du super-agent ou du Master de son garage.
             verifierCreateurTechnicienAutorise();
 
             // Résolution du garage : garage de l'agent connecté (sauf SUPER_AGENT, cf.
@@ -267,6 +266,9 @@ public class AuthServiceImpl implements AuthService {
         }
         else {
             throw new IllegalArgumentException("Type d'utilisateur non reconnu");
+        }
+        if (user instanceof Agent agent) {
+            sn.oas.facturation.features.user.service.GarageAccess.update(agent, request.permissionOverrides());
         }
         userService.saveUser(user);
         
@@ -323,7 +325,11 @@ public class AuthServiceImpl implements AuthService {
                     return garageRepository.findById(Long.parseLong(garageIdHeader))
                             .orElseThrow(() -> new IllegalArgumentException("Garage non trouvé"));
                 }
-            } else if (currentAgent.getGarage() != null) {
+            } else {
+                if (currentAgent.getGarage() == null) {
+                    throw new org.springframework.security.access.AccessDeniedException(
+                            "Aucun garage associé à ce compte.");
+                }
                 return currentAgent.getGarage();
             }
         }

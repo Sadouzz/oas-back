@@ -28,7 +28,7 @@ public class FacturationHistoriqueController {
     private final FacturationHistoriqueService facturationHistoriqueService;
 
     @GetMapping("/historique")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('BILLING_HISTORY_READ')")
     @Operation(
             summary = "Récupérer l'historique des factures TTC et HT",
             description = "Agrège uniquement les BL, Factures TTC, Avoirs TTC, Notes de prix (HT) et Avoirs HT. Si une seule date est fournie (date, dateDebut seule ou dateFin seule), filtre uniquement sur cette journée ; si deux dates sont fournies (dateDebut et dateFin), filtre sur la plage.")

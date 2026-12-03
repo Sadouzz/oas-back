@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.categorie_pieces.data.entity.Categorie;
 import sn.oas.facturation.features.categorie_pieces.dto.request.CategorieRequest;
@@ -25,6 +26,7 @@ public class CategorieController {
     private final CategorieService categorieService;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('PART_CATEGORY_READ')")
     @Operation(summary = "Récupérer la liste des catégories (paginée ou complète)")
     public ResponseEntity<?> getAll(
             @RequestParam(required = false) String keyword,
@@ -53,12 +55,14 @@ public class CategorieController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PART_CATEGORY_READ')")
     @Operation(summary = "Récupérer une catégorie par son ID")
     public ResponseEntity<CategorieResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(CategorieResponse.from(categorieService.getCategorieById(id)));
     }
 
     @GetMapping("/depot/{depotId}")
+    @PreAuthorize("@garageAccess.allowed('PART_CATEGORY_READ')")
     @Operation(summary = "Récupérer les catégories d'un dépôt spécifique (paginée ou complète)")
     public ResponseEntity<?> getByDepotId(
             @PathVariable Long depotId,
@@ -76,6 +80,7 @@ public class CategorieController {
     }
 
     @PostMapping
+    @PreAuthorize("@garageAccess.allowed('PART_CATEGORY_CREATE')")
     @Operation(summary = "Créer une nouvelle catégorie")
     public ResponseEntity<CategorieResponse> create(@Valid @RequestBody CategorieRequest request) {
         Categorie created = categorieService.createCategorie(request);
@@ -83,6 +88,7 @@ public class CategorieController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PART_CATEGORY_UPDATE')")
     @Operation(summary = "Mettre à jour une catégorie")
     public ResponseEntity<CategorieResponse> update(@PathVariable Long id, @Valid @RequestBody CategorieRequest request) {
         Categorie updated = categorieService.updateCategorie(id, request);
@@ -90,6 +96,7 @@ public class CategorieController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PART_CATEGORY_DELETE')")
     @Operation(summary = "Supprimer une catégorie")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         categorieService.deleteCategorie(id);

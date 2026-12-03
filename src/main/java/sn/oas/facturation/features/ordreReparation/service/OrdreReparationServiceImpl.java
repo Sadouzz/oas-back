@@ -6,6 +6,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.bonDeCommande.data.entity.BonDeCommande;
 import sn.oas.facturation.features.bonDeCommande.data.entity.LigneBonDeCommandePiece;
 import sn.oas.facturation.features.bonDeCommande.data.enums.StatutBonCommande;
@@ -354,13 +355,13 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
 
     @Override
     public Optional<OrdreReparation> getOrdreReparationById(Long id) {
-        return ordreReparationRepository.findById(id);
+        return ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage);
     }
 
     @Override
     @Transactional(readOnly = true)
     public OrdreReparationResponseDTO getOrdreReparationResponseById(Long id) {
-        OrdreReparation o = ordreReparationRepository.findById(id)
+        OrdreReparation o = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         return mapToResponseDTO(o);
     }
@@ -368,7 +369,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public OrdreReparationSummaryDto getOrdreReparationSummary(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id)
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de Réparation non trouvé"));
                 
         OrdreReparationSummaryDto dto = new OrdreReparationSummaryDto();
@@ -564,7 +565,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
             @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
     public OrdreReparation updateOrdreReparation(Long id, OrdreReparationRequest request) {
-        OrdreReparation ordreReparation = ordreReparationRepository.findById(id)
+        OrdreReparation ordreReparation = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         if (estOrdreTravailCree(ordreReparation)) {
             throw new IllegalArgumentException("L'OR ne peut plus être modifié après son passage à l'Ordre de Travail. Modifiez le proforma depuis son étape dédiée.");
@@ -727,7 +728,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
             @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
     public void deleteOrdreReparation(Long id) {
-        OrdreReparation ordreReparation = ordreReparationRepository.findById(id)
+        OrdreReparation ordreReparation = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         ordreReparationRepository.delete(ordreReparation);
     }
@@ -740,9 +741,9 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
             @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
     public void assignTechnicien(Long ficheId, Long technicienId) {
-        OrdreReparation fiche = ordreReparationRepository.findById(ficheId)
+        OrdreReparation fiche = ordreReparationRepository.findById(ficheId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
-        Technicien technicien = technicienRepository.findById(technicienId)
+        Technicien technicien = technicienRepository.findById(technicienId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
 
         verifierTechnicienDuGarage(technicien, fiche);
@@ -780,7 +781,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
             @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
     public void removeTechnicien(Long ficheId, Long technicienId) {
-        OrdreReparation fiche = ordreReparationRepository.findById(ficheId)
+        OrdreReparation fiche = ordreReparationRepository.findById(ficheId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         if (estOrdreTravailCree(fiche)) {
             throw new IllegalArgumentException("Les techniciens du diagnostic ne peuvent plus être modifiés après la création de l'Ordre de Travail.");
@@ -805,9 +806,9 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
             @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
     public void assignTechnicienReparation(Long ficheId, Long technicienId) {
-        OrdreReparation fiche = ordreReparationRepository.findById(ficheId)
+        OrdreReparation fiche = ordreReparationRepository.findById(ficheId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
-        Technicien technicien = technicienRepository.findById(technicienId)
+        Technicien technicien = technicienRepository.findById(technicienId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
 
         if (!fiche.getTechniciensReparation().contains(technicien)) {
@@ -825,9 +826,9 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
             @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
     public void removeTechnicienReparation(Long ficheId, Long technicienId) {
-        OrdreReparation fiche = ordreReparationRepository.findById(ficheId)
+        OrdreReparation fiche = ordreReparationRepository.findById(ficheId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
-        Technicien technicien = technicienRepository.findById(technicienId)
+        Technicien technicien = technicienRepository.findById(technicienId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
 
         fiche.getTechniciensReparation().remove(technicien);
@@ -843,7 +844,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
             @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
     public OrdreReparation updateStatut(Long id, String statut) {
-        OrdreReparation fiche = ordreReparationRepository.findByIdForFacturation(id)
+        OrdreReparation fiche = ordreReparationRepository.findByIdForFacturation(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StatutOrdreReparation newStatut;
         try {
@@ -898,7 +899,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public OrdreReparation restituerVehicule(Long id, String signature, Integer garantieMois) {
-        OrdreReparation ordre = ordreReparationRepository.findByIdForRestitution(id)
+        OrdreReparation ordre = ordreReparationRepository.findByIdForRestitution(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Ordre de réparation introuvable"));
         if (ordre.getStatut() != StatutOrdreReparation.FACTURATION && ordre.getStatut() != StatutOrdreReparation.PRET_A_LIVRER) {
             throw new IllegalArgumentException("Le véhicule doit être prêt à livrer / facturé avant sa restitution.");
@@ -955,7 +956,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public List<PieceJointeDiagnosticResponse> getPiecesJointesDiagnostic(Long ordreReparationId, TypePieceJointe type) {
-        ordreReparationRepository.findById(ordreReparationId)
+        ordreReparationRepository.findById(ordreReparationId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         List<PieceJointeDiagnostic> pieces = type != null
                 ? pieceJointeDiagnosticRepository.findByDiagnosticOrdreReparationIdAndTypeOrderByCreatedAtDesc(ordreReparationId, type)
@@ -966,7 +967,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public PieceJointeDiagnosticResponse addPieceJointeDiagnostic(Long ordreReparationId, PieceJointeDiagnosticRequest request) {
-        OrdreReparation ordreReparation = ordreReparationRepository.findById(ordreReparationId)
+        OrdreReparation ordreReparation = ordreReparationRepository.findById(ordreReparationId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         if (request.getUrl() == null || request.getUrl().trim().isEmpty()) {
             throw new RuntimeException("L'URL de la pièce jointe est obligatoire");
@@ -1005,7 +1006,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public void deletePieceJointeDiagnostic(Long ordreReparationId, Long pieceJointeId) {
-        ordreReparationRepository.findById(ordreReparationId)
+        ordreReparationRepository.findById(ordreReparationId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         PieceJointeDiagnostic pieceJointe = pieceJointeDiagnosticRepository.findById(pieceJointeId)
                 .orElseThrow(() -> new RuntimeException("Pièce jointe non trouvée"));
@@ -1043,7 +1044,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public List<RemarqueDiagnosticResponse> getRemarquesDiagnostic(Long ordreReparationId) {
-        ordreReparationRepository.findById(ordreReparationId)
+        ordreReparationRepository.findById(ordreReparationId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         return remarqueDiagnosticRepository.findByOrdreReparationIdOrderByCreatedAtDesc(ordreReparationId)
                 .stream().map(this::toRemarqueResponse).collect(Collectors.toList());
@@ -1052,7 +1053,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public RemarqueDiagnosticResponse addRemarqueDiagnostic(Long ordreReparationId, Technicien technicien, String contenu) {
-        OrdreReparation ordreReparation = ordreReparationRepository.findById(ordreReparationId)
+        OrdreReparation ordreReparation = ordreReparationRepository.findById(ordreReparationId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         if (contenu == null || contenu.trim().isEmpty()) {
             throw new RuntimeException("Le contenu de la remarque ne peut pas être vide");
@@ -1087,7 +1088,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public void deleteRemarqueDiagnostic(Long ordreReparationId, Long remarqueId) {
-        ordreReparationRepository.findById(ordreReparationId)
+        ordreReparationRepository.findById(ordreReparationId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         RemarqueDiagnostic r = remarqueDiagnosticRepository.findById(remarqueId)
                 .orElseThrow(() -> new RuntimeException("Remarque non trouvée"));
@@ -1125,7 +1126,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public OrdreReparation createFromFicheAtelier(Long ficheAtelierId) {
-        FicheAtelier ficheAtelier = ficheAtelierRepository.findById(ficheAtelierId)
+        FicheAtelier ficheAtelier = ficheAtelierRepository.findById(ficheAtelierId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
 
         Optional<OrdreReparation> existingExact = ordreReparationRepository.findFirstByFicheAtelierId(ficheAtelierId);
@@ -1266,7 +1267,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
         if (ordreReparationRepository.existsByFicheAtelierId(ficheAtelierId)) {
             return true;
         }
-        FicheAtelier fiche = ficheAtelierRepository.findById(ficheAtelierId).orElse(null);
+        FicheAtelier fiche = ficheAtelierRepository.findById(ficheAtelierId).map(GarageAccess::inCurrentGarage).orElse(null);
         if (fiche != null && fiche.getVehicule() != null) {
             return ordreReparationRepository.existsByVehiculeIdAndStatutNotIn(
                 fiche.getVehicule().getId(), 
@@ -1371,7 +1372,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepReceptionResponseDto getStepReception(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         StepReceptionResponseDto dto = new StepReceptionResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1413,7 +1414,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepDiagnosticResponseDto getStepDiagnostic(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepDiagnosticResponseDto dto = new StepDiagnosticResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1528,7 +1529,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepPiecesMoResponseDto getStepPiecesMo(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepPiecesMoResponseDto dto = new StepPiecesMoResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1588,7 +1589,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepProformaResponseDto getStepProforma(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepProformaResponseDto dto = new StepProformaResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1683,7 +1684,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepOrdreTravailResponseDto getStepOrdreTravail(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id)
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Ordre de réparation non trouvé avec l'id : " + id));
 
         StepOrdreTravailResponseDto dto = new StepOrdreTravailResponseDto();
@@ -1742,7 +1743,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepApprovisionnementResponseDto getStepApprovisionnement(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepApprovisionnementResponseDto dto = new StepApprovisionnementResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1914,7 +1915,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepBonSortieResponseDto getStepBonSortie(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepBonSortieResponseDto dto = new StepBonSortieResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1926,7 +1927,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepAssignationResponseDto getStepAssignation(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepAssignationResponseDto dto = new StepAssignationResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1938,7 +1939,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepReparationResponseDto getStepReparation(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepReparationResponseDto dto = new StepReparationResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -1950,7 +1951,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepBLResponseDto getStepBL(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepBLResponseDto dto = new StepBLResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -2199,7 +2200,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepFacturationResponseDto getStepFacturation(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepFacturationResponseDto dto = new StepFacturationResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -2251,7 +2252,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepLivraisonResponseDto getStepLivraison(Long id) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         StepLivraisonResponseDto dto = new StepLivraisonResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -2263,7 +2264,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional(readOnly = true)
     public StepReceptionDto updateStepReception(Long id, StepReceptionDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé"));
         verifierTravauxDemandesImmuables(ordre, dto == null ? null : dto.getDescriptionTravaux(), null);
         StepReceptionDto response = new StepReceptionDto();
         response.setDescriptionTravaux(ordre.getDescriptionTravaux());
@@ -2273,11 +2274,11 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepDiagnosticDto updateStepDiagnostic(Long id, StepDiagnosticDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         verifierEtapeAvantOrdreTravail(ordre);
         updateBaseStepFields(ordre, dto);
         if (dto.getTechnicienId() != null) {
-            Technicien technicien = technicienRepository.findById(dto.getTechnicienId()).orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
+            Technicien technicien = technicienRepository.findById(dto.getTechnicienId()).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
             Diagnostic diag = ordre.getDiagnostic();
             if (diag == null) {
                 diag = Diagnostic.builder().ordreReparation(ordre).garage(ordre.getGarage()).build();
@@ -2297,7 +2298,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepPiecesMoDto updateStepPiecesMo(Long id, StepPiecesMoDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         verifierEtapeAvantOrdreTravail(ordre);
         verifierEtapePiecesMoAccessible(ordre);
         updateBaseStepFields(ordre, dto);
@@ -2353,7 +2354,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepProformaDto updateStepProforma(Long id, StepProformaDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         ordreReparationRepository.save(ordre);
         return dto;
@@ -2362,7 +2363,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepApprovisionnementDto updateStepApprovisionnement(Long id, StepApprovisionnementDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         ordreReparationRepository.save(ordre);
         return dto;
@@ -2371,7 +2372,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepBonSortieDto updateStepBonSortie(Long id, StepBonSortieDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         ordreReparationRepository.save(ordre);
         return dto;
@@ -2380,12 +2381,12 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepAssignationDto updateStepAssignation(Long id, StepAssignationDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         if (dto.getTechniciensIds() != null) {
             ordre.getTechniciensReparation().clear();
             for (Long tId : dto.getTechniciensIds()) {
-                Technicien t = technicienRepository.findById(tId).orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
+                Technicien t = technicienRepository.findById(tId).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
                 ordre.getTechniciensReparation().add(t);
             }
         }
@@ -2396,7 +2397,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepReparationDto updateStepReparation(Long id, StepReparationDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         ordreReparationRepository.save(ordre);
         return dto;
@@ -2405,7 +2406,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepPaiementDto updateStepPaiement(Long id, StepPaiementDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         ordreReparationRepository.save(ordre);
         return dto;
@@ -2414,7 +2415,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepFacturationDto updateStepFacturation(Long id, StepFacturationDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         ordreReparationRepository.save(ordre);
         return dto;
@@ -2430,7 +2431,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Override
     @Transactional
     public StepLivraisonDto updateStepLivraison(Long id, StepLivraisonDto dto) {
-        OrdreReparation ordre = ordreReparationRepository.findById(id).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
         updateBaseStepFields(ordre, dto);
         ordreReparationRepository.save(ordre);
         return dto;

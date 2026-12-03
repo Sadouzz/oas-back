@@ -34,7 +34,7 @@ import java.util.List;
 @SuperBuilder
 @EqualsAndHashCode(callSuper = true)
 @AllArgsConstructor
-public class Technicien extends User {
+public class Technicien extends User implements sn.oas.facturation.shared.tenant.TenantAware {
 
     @Column(name = "adresse")
     private String adresse;

@@ -39,6 +39,7 @@ public class ClientController {
     private final PortefeuilleClientService portefeuilleClientService;
 
     @GetMapping
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_READ')")
     @Operation(summary = "Lister tous les clients ou rechercher par mot-clé")
     public ResponseEntity<?> listClients(
             @RequestParam(required = false) String keyword,
@@ -51,6 +52,7 @@ public class ClientController {
     }
 
     @GetMapping("/archived")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_READ')")
     @Operation(summary = "Lister les clients archivés (paginé et trié par dernier modifié)")
     public ResponseEntity<?> listArchivedClients(
             @RequestParam(defaultValue = "0") int page,
@@ -66,12 +68,14 @@ public class ClientController {
     }
 
     @GetMapping("/recent")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_READ')")
     @Operation(summary = "Récupérer les clients récents")
     public ResponseEntity<?> getRecentClients() {
         return ResponseEntity.ok(clientService.getRecentClients().stream().map(ClientListResponse::from).toList());
     }
 
     @GetMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_READ')")
     @Operation(summary = "Récupérer un client par son ID")
     public ResponseEntity<?> getClientById(@PathVariable Long id) {
         try {
@@ -82,6 +86,7 @@ public class ClientController {
     }
 
     @PostMapping({"", "/create"})
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_CREATE')")
     @Operation(summary = "Créer un nouveau client")
     public ResponseEntity<ClientCreateResponse> createClient(@RequestBody @Valid ClientCreateRequest request) {
         ClientCreateResponse response = clientService.createClient(request);
@@ -89,7 +94,7 @@ public class ClientController {
     }
 
     @PutMapping("/{id}")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT','ROLE_AGENT','AGENT','ROLE_CHEF_ATELIER','CHEF_ATELIER','ROLE_AGENT_MAGASIN','AGENT_MAGASIN','ROLE_CLIENT','CLIENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_CLIENT','CLIENT') or @garageAccess.allowed('CUSTOMER_UPDATE')")
     @Operation(summary = "Mettre à jour un client")
     public ResponseEntity<?> updateClient(@PathVariable Long id, @RequestBody @Valid ClientUpdateRequest request) {
         boolean clientConnecte = org.springframework.security.core.context.SecurityContextHolder.getContext()
@@ -111,6 +116,7 @@ public class ClientController {
     }
 
     @PatchMapping("/{id}/archive")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_ARCHIVE')")
     @Operation(summary = "Archiver un client")
     public ResponseEntity<?> archiveClient(@PathVariable Long id) {
         try {
@@ -122,6 +128,7 @@ public class ClientController {
     }
 
     @PatchMapping("/{id}/unarchive")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_ARCHIVE')")
     @Operation(summary = "Désarchiver un client")
     public ResponseEntity<?> unarchiveClient(@PathVariable Long id) {
         try {
@@ -133,6 +140,7 @@ public class ClientController {
     }
 
     @DeleteMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_DELETE')")
     @Operation(summary = "Supprimer un client")
     public ResponseEntity<?> deleteClient(@PathVariable Long id) {
         try {
@@ -144,6 +152,7 @@ public class ClientController {
     }
 
     @PatchMapping("/{id}/anonymize")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_ANONYMIZE')")
     @Operation(summary = "Anonymiser un client pour respecter le RGPD")
     public ResponseEntity<?> anonymizeClient(@PathVariable Long id) {
         try {
@@ -155,6 +164,7 @@ public class ClientController {
     }
 
     @PatchMapping("/{id}/fidele")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_UPDATE')")
     @Operation(summary = "Passer un client en fidèle ou mettre à jour ses paramètres")
     public ResponseEntity<?> updateClientFideleConfig(@PathVariable Long id, @RequestBody ClientFideleRequest request) {
         clientService.updateClientFideleConfig(id, request);
@@ -162,6 +172,7 @@ public class ClientController {
     }
 
     @DeleteMapping("/{id}/fidele")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_UPDATE')")
     @Operation(summary = "Retirer le statut de client fidèle")
     public ResponseEntity<?> removeClientFidele(@PathVariable Long id) {
         clientService.removeClientFidele(id);
@@ -169,7 +180,7 @@ public class ClientController {
     }
 
     @PutMapping("/{id}/remise")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_FINANCE_UPDATE')")
     @Operation(summary = "Configurer la remise commerciale d'un client")
     public ResponseEntity<ClientListResponse> configurerRemise(@PathVariable Long id,
             @RequestBody @Valid RemiseClientRequest request) {
@@ -177,13 +188,14 @@ public class ClientController {
     }
 
     @GetMapping("/{id}/portefeuille-prepaye")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_WALLET_READ')")
     @Operation(summary = "Consulter le solde prépayé et son historique")
     public ResponseEntity<PortefeuilleClientResponse> lirePortefeuille(@PathVariable Long id) {
         return ResponseEntity.ok(portefeuilleClientService.lire(id));
     }
 
     @PostMapping("/{id}/portefeuille-prepaye/alimentations")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT','ROLE_AGENT','AGENT','ROLE_CHEF_ATELIER','CHEF_ATELIER','ROLE_AGENT_MAGASIN','AGENT_MAGASIN')")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_WALLET_FUND')")
     @Operation(summary = "Enregistrer un versement sur le solde prépayé d'un client")
     public ResponseEntity<PortefeuilleClientResponse> alimenterPortefeuille(@PathVariable Long id,
             @RequestBody @Valid AlimentationPortefeuilleRequest request) {
@@ -191,28 +203,28 @@ public class ClientController {
     }
 
     @GetMapping("/{id}/compte-financier")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_FINANCE_READ')")
     @Operation(summary = "Consulter les conditions financières d'un client")
     public ResponseEntity<CompteClientResponse> getCompteFinancier(@PathVariable Long id) {
         return ResponseEntity.ok(compteClientService.lire(id));
     }
 
     @GetMapping("/{id}/synthese-financiere")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_FINANCE_READ')")
     @Operation(summary = "Consulter le plafond, l'encours et les échéances impayées d'un client")
     public ResponseEntity<SyntheseFinanciereClientResponse> getSyntheseFinanciere(@PathVariable Long id) {
         return ResponseEntity.ok(compteClientService.lireSynthese(id));
     }
 
     @PutMapping("/{id}/compte-financier")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_FINANCE_UPDATE')")
     @Operation(summary = "Ouvrir ou mettre à jour le compte financier d'une entreprise")
     public ResponseEntity<CompteClientResponse> configurerCompteFinancier(@PathVariable Long id, @RequestBody @Valid CompteClientRequest request) {
         return ResponseEntity.ok(compteClientService.configurer(id, request));
     }
 
     @DeleteMapping("/{id}/compte-financier")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_FINANCE_UPDATE')")
     @Operation(summary = "Désactiver le compte sans effacer l'historique financier")
     public ResponseEntity<Void> desactiverCompteFinancier(@PathVariable Long id) {
         compteClientService.desactiver(id);
@@ -220,7 +232,7 @@ public class ClientController {
     }
 
     @PutMapping("/{id}/conditions-financieres")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_FINANCE_UPDATE')")
     @Operation(summary = "Définir le plafond et l'échéance applicables à tout type de client")
     public ResponseEntity<ClientListResponse> updateConditionsFinancieres(@PathVariable Long id,
             @RequestBody @Valid sn.oas.facturation.features.client.dto.ConditionsFinancieresRequest request) {

@@ -4,6 +4,7 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
 import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 import lombok.RequiredArgsConstructor;
@@ -138,7 +139,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
                 boolean isCustom = Boolean.TRUE.equals(lpReq.getIsCustom()) || lpReq.getPieceId() == null;
 
                 if (lpReq.getPieceId() != null) {
-                    PieceDetache pd = pieceDetacheRepository.findById(lpReq.getPieceId()).orElse(null);
+                    PieceDetache pd = pieceDetacheRepository.findById(lpReq.getPieceId()).map(GarageAccess::inCurrentGarage).orElse(null);
                     if (pd instanceof PDP p) {
                         pdp = p;
                         if (designationPds == null || designationPds.isBlank()) {
@@ -228,7 +229,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     @Override
     @Transactional(readOnly = true)
     public AvoirHT getById(Long id) {
-        return avoirHTRepository.findById(id)
+        return avoirHTRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
     }
 
@@ -270,6 +271,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         if (!avoirHTRepository.existsById(id)) {
             throw new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id);
         }
+        getById(id);
         avoirHTRepository.deleteById(id);
     }
 
@@ -284,7 +286,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     public byte[] generatePdf(Long id, String layoutKey) {
         String layout = PdfLayout.normalize(layoutKey);
         boolean withHeader = PdfLayout.AVEC_ENTETE.equals(layout);
-        AvoirHT a = avoirHTRepository.findById(id)
+        AvoirHT a = avoirHTRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
 
         Vehicule templateVehicle = a.getVehicule() != null ? a.getVehicule()

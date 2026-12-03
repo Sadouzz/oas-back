@@ -57,7 +57,7 @@ public class StockServiceImpl implements StockService {
             @CacheEvict(value = "dashboard_agent_magasin", allEntries = true)
     })*/
     public PieceMouvement entree(EntreeStockRequest request, String numDocument, String typeDocument) {
-        PDP pdp = getPDP(request.pieceId());
+        PDP pdp = sn.oas.facturation.features.user.service.GarageAccess.inCurrentGarage(getPDP(request.pieceId()));
         Agent agent = getAgentConnecte();
 
         if (request.quantite() == null || request.quantite() <= 0) {
@@ -102,7 +102,7 @@ public class StockServiceImpl implements StockService {
             @CacheEvict(value = "dashboard_agent_magasin", allEntries = true)
     })*/
     public PieceMouvement sortie(SortieStockRequest request) {
-        PDP pdp = getPDP(request.pieceId());
+        PDP pdp = sn.oas.facturation.features.user.service.GarageAccess.inCurrentGarage(getPDP(request.pieceId()));
         Agent agent = getAgentConnecte();
 
         if (request.quantite() == null || request.quantite() <= 0) {
@@ -149,7 +149,7 @@ public class StockServiceImpl implements StockService {
             @CacheEvict(value = "dashboard_agent_magasin", allEntries = true)
     })*/
     public PieceMouvement ajustement(AjustementStockRequest request) {
-        PDP pdp = getPDP(request.pieceId());
+        PDP pdp = sn.oas.facturation.features.user.service.GarageAccess.inCurrentGarage(getPDP(request.pieceId()));
         Agent agent = getAgentConnecte();
 
         if (request.stockMagasin() == null || request.stockMagasin() < 0) {

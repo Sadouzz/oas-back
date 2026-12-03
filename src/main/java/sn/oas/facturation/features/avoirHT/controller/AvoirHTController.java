@@ -26,18 +26,21 @@ public class AvoirHTController {
 
     private final AvoirHTService avoirHTService;
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_CREATE')")
     @PostMapping
     @Operation(summary = "Créer un avoir HT")
     public ResponseEntity<AvoirHTResponse> create(@RequestBody AvoirHTCreateRequest request) {
         return new ResponseEntity<>(AvoirHTResponse.from(avoirHTService.create(request)), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer un avoir HT par son ID")
     public ResponseEntity<AvoirHTResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(AvoirHTResponse.from(avoirHTService.getById(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping
     @Operation(summary = "Lister tous les avoirs HT ou rechercher par mot-clé avec pagination")
     public ResponseEntity<Page<AvoirHTResponse>> getAll(
@@ -50,6 +53,7 @@ public class AvoirHTController {
         return ResponseEntity.ok(avoirHTService.getAll(page, size).map(AvoirHTResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/search")
     @Operation(summary = "Rechercher des avoirs HT")
     public ResponseEntity<?> search(
@@ -62,12 +66,14 @@ public class AvoirHTController {
         return ResponseEntity.ok(avoirHTService.search(keyword).stream().map(AvoirHTResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/recent")
     @Operation(summary = "Récupérer les avoirs HT récents")
     public ResponseEntity<List<AvoirHTResponse>> getRecent() {
         return ResponseEntity.ok(avoirHTService.getRecentAvoirs().stream().map(AvoirHTResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un avoir HT")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -75,6 +81,7 @@ public class AvoirHTController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Générer le PDF d'un avoir HT")
     public ResponseEntity<byte[]> generatePdf(@PathVariable Long id, @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey) {

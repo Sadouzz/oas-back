@@ -21,7 +21,8 @@ public record UserListResponse(
         String role,
         boolean enabled,
         // LocalDateTime createdAt,
-        GarageSummary garage) {
+        GarageSummary garage,
+        java.util.Map<sn.oas.facturation.features.user.data.enums.GaragePermission, Boolean> permissionOverrides) {
 
     public record GarageSummary(Long id, String nom) {
     }
@@ -60,6 +61,7 @@ public record UserListResponse(
                 .enabled(u.isEnabled())
                 // .createdAt(u.getCreatedAt())
                 .garage(garageSummary)
+                .permissionOverrides(u instanceof Agent agent ? java.util.Map.copyOf(agent.getPermissionOverrides()) : null)
                 .build();
     }
 }

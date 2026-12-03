@@ -48,4 +48,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "LOWER(u.phone) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     Page<User> searchUsers(@Param("keyword") String keyword, Pageable pageable);
+
+    @Query("SELECT a FROM Agent a WHERE a.garage.id = :garageId")
+    List<User> findGarageAgents(@Param("garageId") Long garageId);
+
+    @Query("SELECT a FROM Agent a WHERE a.garage.id = :garageId")
+    Page<User> findGarageAgents(@Param("garageId") Long garageId, Pageable pageable);
+
+    @Query("SELECT a FROM Agent a WHERE a.garage.id = :garageId AND (" +
+            "LOWER(a.username) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(a.firstName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(a.lastName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(a.matricule) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(a.phone) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(a.email) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    Page<User> searchGarageAgents(@Param("garageId") Long garageId, @Param("keyword") String keyword, Pageable pageable);
 }

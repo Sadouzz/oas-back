@@ -89,6 +89,13 @@ public class TechnicienPortalController {
         }
     }
 
+    @PostMapping("/ordres-reparation/{id}/fin-travaux")
+    @Operation(summary = "Signaler la fin des travaux sur un ordre assigné")
+    public ResponseEntity<Void> signalerFinTravaux(@PathVariable Long id) {
+        technicienPortalService.signalerFinTravaux(technicienService.getTechnicienConnecte(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     // ─── Diagnostic : pièces jointes ────────────────────────────────────
 
     @GetMapping("/ordres-reparation/{id}/diagnostic/pieces-jointes")

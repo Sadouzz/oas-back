@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.bonDeCommande.repository.BonDeCommandeRepository;
 import sn.oas.facturation.features.bonDeReception.data.entity.BonDeReception;
@@ -68,7 +69,7 @@ public class BonDeReceptionServiceImpl implements BonDeReceptionService {
     @Override
     @Transactional(readOnly = true)
     public BonDeReception getById(Long id) {
-        return bonDeReceptionRepository.findById(id)
+        return bonDeReceptionRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de réception non trouvé avec l'id : " + id));
     }
 
@@ -120,6 +121,7 @@ public class BonDeReceptionServiceImpl implements BonDeReceptionService {
         if (!bonDeReceptionRepository.existsById(id)) {
             throw new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de réception non trouvé avec l'id : " + id);
         }
+        getById(id);
         bonDeReceptionRepository.deleteById(id);
     }
 
@@ -134,7 +136,7 @@ public class BonDeReceptionServiceImpl implements BonDeReceptionService {
     public byte[] generatePdf(Long id, String layoutKey) {
         String layout = PdfLayout.normalize(layoutKey);
         boolean withHeader = PdfLayout.AVEC_ENTETE.equals(layout);
-        BonDeReception bl = bonDeReceptionRepository.findById(id)
+        BonDeReception bl = bonDeReceptionRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Bon de réception non trouvé avec l'id : " + id));
 
         var response = BonDeReceptionResponse.from(bl);

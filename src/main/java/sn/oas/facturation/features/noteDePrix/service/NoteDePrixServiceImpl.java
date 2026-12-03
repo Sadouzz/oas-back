@@ -6,6 +6,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.client.repository.ClientRepository;
@@ -114,7 +115,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     public NoteDePrix createNoteDePrix(NoteDePrixRequest request) {
         OrdreReparation fiche = null;
         if (request.getOrdreReparationId() != null) {
-            fiche = ordreReparationRepository.findById(request.getOrdreReparationId()).orElse(null);
+            fiche = ordreReparationRepository.findById(request.getOrdreReparationId()).map(GarageAccess::inCurrentGarage).orElse(null);
         }
 
         Agent agentConnecte = getAgentConnecte();
@@ -138,7 +139,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
             for (var lp : request.getLignesPieces()) {
                 PDP piece = null;
                 if (lp.getPieceId() != null) {
-                    PieceDetache pd = pieceDetacheRepository.findById(lp.getPieceId()).orElse(null);
+                    PieceDetache pd = pieceDetacheRepository.findById(lp.getPieceId()).map(GarageAccess::inCurrentGarage).orElse(null);
                     if (pd instanceof PDP p) {
                         piece = p;
                     }
@@ -277,11 +278,11 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     @Override
     @Transactional
     public NoteDePrix updateNoteDePrix(Long id, NoteDePrixRequest request) {
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(id)
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Note de prix non trouvée avec l'id : " + id));
 
         if (request.getOrdreReparationId() != null) {
-            note.setOrdreReparation(ordreReparationRepository.findById(request.getOrdreReparationId())
+            note.setOrdreReparation(ordreReparationRepository.findById(request.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                     .orElse(note.getOrdreReparation()));
         }
         if (request.getKilometrage() != null) {
@@ -317,7 +318,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
             for (var lp : request.getLignesPieces()) {
                 PDP piece = null;
                 if (lp.getPieceId() != null) {
-                    PieceDetache pd = pieceDetacheRepository.findById(lp.getPieceId()).orElse(null);
+                    PieceDetache pd = pieceDetacheRepository.findById(lp.getPieceId()).map(GarageAccess::inCurrentGarage).orElse(null);
                     if (pd instanceof PDP p) {
                         piece = p;
                     }
@@ -429,7 +430,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
                 || request.montant().scale() > 2 || request.montant().precision() > 15) {
             throw new BadRequestException("Le paiement doit être un montant positif valide (maximum 2 décimales).");
         }
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(id)
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Note de prix non trouvée avec l'id : " + id));
         BigDecimal montantPayeActuel = note.getMontantPaye() == null ? BigDecimal.ZERO : note.getMontantPaye();
         BigDecimal reste = note.getMontantTotal() == null ? BigDecimal.ZERO : note.getMontantTotal().subtract(montantPayeActuel);
@@ -485,7 +486,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     @Override
     @Transactional(readOnly = true)
     public List<PaiementNoteDePrixResponse> getPaiements(Long id) {
-        noteDePrixRepository.findById(id)
+        noteDePrixRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Note de prix non trouvée avec l'id : " + id));
         return paiementNoteDePrixRepository.findByNoteDePrixIdOrderByDatePaiementDescIdDesc(id).stream()
                 .map(PaiementNoteDePrixResponse::from).toList();
@@ -494,7 +495,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     @Override
     @Transactional
     public NoteDePrix valider(Long id) {
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(id)
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Note de prix introuvable avec l’id : " + id));
         if (note.getDateValidation() != null) {
             throw new BadRequestException("La note de prix " + note.getNumero() + " est déjà validée.");
@@ -510,7 +511,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     @Override
     @Transactional(readOnly = true)
     public NoteDePrix getNoteDePrix(Long id) {
-        return noteDePrixRepository.findById(id)
+        return noteDePrixRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Note de prix non trouvée avec l'id : " + id));
     }
 

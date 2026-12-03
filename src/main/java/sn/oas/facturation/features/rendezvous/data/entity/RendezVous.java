@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class RendezVous {
+public class RendezVous implements sn.oas.facturation.shared.tenant.TenantAware {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

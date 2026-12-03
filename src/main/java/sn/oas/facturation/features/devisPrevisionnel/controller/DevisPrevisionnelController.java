@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import sn.oas.facturation.features.client.data.entity.Client;
@@ -36,6 +37,7 @@ public class DevisPrevisionnelController {
             @ApiResponse(responseCode = "201", description = "Devis créé avec succès"),
             @ApiResponse(responseCode = "400", description = "Client ou véhicule invalide")
     })
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_CREATE')")
     @PostMapping
     public ResponseEntity<DevisPrevisionnelResponseDto> creer(@RequestBody DevisPrevisionnelRequest request) {
         return new ResponseEntity<>(DevisPrevisionnelResponseDto.from(devisPrevisionnelService.creer(request)), HttpStatus.CREATED);
@@ -46,6 +48,7 @@ public class DevisPrevisionnelController {
             @ApiResponse(responseCode = "200", description = "Devis modifié avec succès"),
             @ApiResponse(responseCode = "400", description = "Données invalides ou devis introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_UPDATE')")
     @PutMapping("/{id}")
     public ResponseEntity<DevisPrevisionnelResponseDto> modifier(@PathVariable Long id,
             @RequestBody DevisPrevisionnelRequest request) {
@@ -57,6 +60,7 @@ public class DevisPrevisionnelController {
             @ApiResponse(responseCode = "204", description = "Devis supprimé avec succès"),
             @ApiResponse(responseCode = "404", description = "Devis introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_DELETE')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
         devisPrevisionnelService.supprimer(id);
@@ -68,12 +72,14 @@ public class DevisPrevisionnelController {
             @ApiResponse(responseCode = "200", description = "Devis trouvé"),
             @ApiResponse(responseCode = "404", description = "Devis introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping("/{id}")
     public ResponseEntity<DevisPrevisionnelResponseDto> getById(@PathVariable Long id) {
         return ResponseEntity.ok(DevisPrevisionnelResponseDto.from(devisPrevisionnelService.getById(id)));
     }
 
     @Operation(summary = "Récupérer les détails d'un devis prévisionnel")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping("/{id}/details")
     public ResponseEntity<DevisPrevisionnelResponseDto> getDetails(@PathVariable Long id) {
         return ResponseEntity.ok(DevisPrevisionnelResponseDto.from(devisPrevisionnelService.getById(id)));
@@ -84,6 +90,7 @@ public class DevisPrevisionnelController {
             @ApiResponse(responseCode = "200", description = "Devis trouvé"),
             @ApiResponse(responseCode = "204", description = "Aucun devis lié à cette fiche atelier")
     })
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping("/fiche-atelier/{ficheAtelierId}")
     public ResponseEntity<DevisPrevisionnelResponseDto> getByFicheAtelierId(@PathVariable Long ficheAtelierId) {
         return devisPrevisionnelService.getByFicheAtelierId(ficheAtelierId)
@@ -93,6 +100,7 @@ public class DevisPrevisionnelController {
     }
 
     @Operation(summary = "Lister tous les devis d'une fiche atelier")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping("/fiche-atelier/{ficheAtelierId}/list")
     public ResponseEntity<List<DevisPrevisionnelListResponse>> getListByFicheAtelierId(@PathVariable Long ficheAtelierId) {
         return ResponseEntity.ok(devisPrevisionnelService.getListByFicheAtelierId(ficheAtelierId)
@@ -100,6 +108,7 @@ public class DevisPrevisionnelController {
     }
 
     @Operation(summary = "Lister tous les devis d'un ordre de réparation")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping("/ordre-reparation/{ordreReparationId}")
     public ResponseEntity<List<DevisPrevisionnelListResponse>> getByOrdreReparationId(@PathVariable Long ordreReparationId) {
         return ResponseEntity.ok(devisPrevisionnelService.getByOrdreReparationId(ordreReparationId)
@@ -108,6 +117,7 @@ public class DevisPrevisionnelController {
 
     @Operation(summary = "Lister les devis prévisionnels", description = "Retourne tous les devis. Filtrable par clientId, vehiculeId ou keyword, avec pagination.")
     @ApiResponse(responseCode = "200", description = "Liste retournée")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping
     public ResponseEntity<?> getAll(
             @RequestParam(required = false) String keyword,
@@ -126,12 +136,14 @@ public class DevisPrevisionnelController {
     }
 
     @Operation(summary = "Rechercher des devis prévisionnels")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping("/search")
     public ResponseEntity<List<DevisPrevisionnelListResponse>> search(@RequestParam String keyword) {
         return ResponseEntity.ok(devisPrevisionnelService.search(keyword).stream().map(DevisPrevisionnelListResponse::from).toList());
     }
 
     @Operation(summary = "Générer le PDF d'un devis prévisionnel")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_READ')")
     @GetMapping("/{id}/pdf")
     public ResponseEntity<byte[]> generatePdf(@PathVariable Long id, @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey) {
         DevisPrevisionnel devis = devisPrevisionnelService.getById(id);
@@ -145,12 +157,14 @@ public class DevisPrevisionnelController {
     }
 
     @Operation(summary = "Valider un devis prévisionnel")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_VALIDATE')")
     @PutMapping("/{id}/valider")
     public ResponseEntity<DevisPrevisionnelResponseDto> valider(@PathVariable Long id) {
         return ResponseEntity.ok(DevisPrevisionnelResponseDto.from(devisPrevisionnelService.valider(id)));
     }
 
     @Operation(summary = "Annuler un devis prévisionnel")
+    @PreAuthorize("@garageAccess.allowed('ESTIMATE_CANCEL')")
     @PutMapping("/{id}/annuler")
     public ResponseEntity<DevisPrevisionnelResponseDto> annuler(@PathVariable Long id) {
         return ResponseEntity.ok(DevisPrevisionnelResponseDto.from(devisPrevisionnelService.annuler(id)));

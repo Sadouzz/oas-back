@@ -8,6 +8,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.data.entity.Agent;
+import sn.oas.facturation.features.user.data.enums.Role;
+import sn.oas.facturation.features.user.data.enums.GaragePermission;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -26,7 +29,7 @@ class PieceDetacheControllerIntegrationTest {
     @Test
     void createPdp_returnsOk() throws Exception {
         mockMvc.perform(post("/api/pieces-detachees/create")
-                        .with(user("agent@test.sn").roles("AGENT"))
+                        .with(user("magasin@test.sn").roles("AGENT_MAGASIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -37,7 +40,7 @@ class PieceDetacheControllerIntegrationTest {
                                   "pourcentage": 12.5,
                                   "statut": "ACTIF",
                                   "stockMagasin": 50,
-                                  "prix": 2500.0
+                                  "prixUnitaire": 2500.0
                                 }
                                 """))
                 .andExpect(status().isOk())
@@ -88,9 +91,51 @@ class PieceDetacheControllerIntegrationTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void chefAtelierCanReadButCannotCreateParts() throws Exception {
+        mockMvc.perform(get("/api/pieces-detachees")
+                        .with(user("atelier@test.sn").roles("CHEF_ATELIER")))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/pieces-detachees/create")
+                        .with(user("atelier@test.sn").roles("CHEF_ATELIER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"PDP","designation":"Pièce test","reference":"PDP-TEST"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void individualProformaGrantIsCheckedByTheHttpEndpoint() throws Exception {
+        var garage = new sn.oas.facturation.features.garage.data.entity.Garage();
+        garage.setId(Long.MAX_VALUE);
+        Agent granted = Agent.builder().username("magasinier-autorise").role(Role.AGENT_MAGASIN).garage(garage).build();
+        granted.getPermissionOverrides().put(GaragePermission.PROFORMA_READ, true);
+        granted.getPermissionOverrides().put(GaragePermission.PROFORMA_CREATE, true);
+
+        mockMvc.perform(get("/api/proformas").with(user(granted)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/proformas").with(user("magasinier-standard").roles("AGENT_MAGASIN")))
+                .andExpect(status().isForbidden());
+
+        String document = """
+                {"clientId":9223372036854775807,"kilometrage":0}
+                """;
+        mockMvc.perform(post("/api/proformas").with(user(granted))
+                        .contentType(MediaType.APPLICATION_JSON).content(document))
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.message", containsString("Client non trouvé")));
+
+        mockMvc.perform(post("/api/proformas").with(user("magasinier-standard").roles("AGENT_MAGASIN"))
+                        .contentType(MediaType.APPLICATION_JSON).content(document))
+                .andExpect(status().isForbidden());
+    }
+
     private void createPdgViaApi(String numeroSerie, String reference, String categorie) throws Exception {
         mockMvc.perform(post("/api/pieces-detachees/create")
-                        .with(user("agent@test.sn").roles("AGENT"))
+                        .with(user("magasin@test.sn").roles("AGENT_MAGASIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

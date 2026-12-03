@@ -3,6 +3,7 @@ package sn.oas.facturation.features.piecedetache.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.piecedetache.data.entity.PDG;
 import sn.oas.facturation.features.piecedetache.data.entity.PDP;
 import sn.oas.facturation.features.piecedetache.data.entity.PDS;
@@ -210,7 +211,7 @@ public class PieceDetacheServiceImpl implements PieceDetacheService {
 
     @Override
     public PieceDetache getById(Long id) {
-        return pieceDetacheRepository.findById(id)
+        return pieceDetacheRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Pièce détachée non trouvée"));
     }
 
@@ -381,7 +382,7 @@ public class PieceDetacheServiceImpl implements PieceDetacheService {
         
         if (pieceDetacheRepository.isPieceUsed(id)) {
             // L'article est utilisé dans une relation, on l'archive
-            PieceDetache piece = pieceDetacheRepository.findById(id).orElseThrow();
+            PieceDetache piece = pieceDetacheRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow();
             piece.setStatut(StatutPiece.ARCHIVE);
             pieceDetacheRepository.save(piece);
         } else {
@@ -397,7 +398,7 @@ public class PieceDetacheServiceImpl implements PieceDetacheService {
             @CacheEvict(value = "dashboard_agent_magasin", allEntries = true)
     })*/
     public PieceDetache restore(Long id) {
-        PieceDetache piece = pieceDetacheRepository.findById(id)
+        PieceDetache piece = pieceDetacheRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Pièce détachée non trouvée"));
         if (piece.getStatut() == StatutPiece.ARCHIVE) {
             piece.setStatut(StatutPiece.ACTIF);

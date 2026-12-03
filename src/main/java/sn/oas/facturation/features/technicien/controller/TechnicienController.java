@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
@@ -32,6 +33,7 @@ public class TechnicienController {
     private final TechnicienService technicienService;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_READ')")
     @Operation(summary = "Lister tous les techniciens avec filtres optionnels (mot-clé, spécialité)")
     public ResponseEntity<Page<TechnicienListResponse>> getAllTechniciens(
             @RequestParam(required = false) String keyword,
@@ -52,6 +54,7 @@ public class TechnicienController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_READ')")
     @Operation(summary = "Récupérer un technicien par son ID")
     public ResponseEntity<?> getTechnicienById(@PathVariable Long id) {
         try {
@@ -64,6 +67,7 @@ public class TechnicienController {
     }
 
     @PostMapping({"", "/create"})
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER') and @garageAccess.allowed('TECHNICIAN_CREATE')")
     @Operation(summary = "Créer un nouveau compte technicien")
     public ResponseEntity<?> createTechnicien(@RequestBody @Valid TechnicienRequest request) {
         try {
@@ -75,6 +79,7 @@ public class TechnicienController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_UPDATE')")
     @Operation(summary = "Mettre à jour un technicien")
     public ResponseEntity<?> updateTechnicien(@PathVariable Long id, @RequestBody @Valid TechnicienRequest request) {
         try {
@@ -86,6 +91,7 @@ public class TechnicienController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_DELETE')")
     @Operation(summary = "Supprimer un technicien")
     public ResponseEntity<?> deleteTechnicien(@PathVariable Long id) {
         try {

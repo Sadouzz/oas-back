@@ -26,6 +26,7 @@ public class RecuController {
 
     private final RecuService recuService;
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_READ')")
     @GetMapping("/en-cours")
     @Operation(summary = "Lister les reçus en cours (recherche par numéro de reçu ou par numéro client)")
     public ResponseEntity<Page<RecuListItemResponse>> getRecusEnCours(
@@ -36,6 +37,7 @@ public class RecuController {
         return ResponseEntity.ok(recuService.getRecusEnCours(numeroRecu, numeroClient, page, size));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_READ')")
     @GetMapping("/payes")
     @Operation(summary = "Lister les reçus payés (recherche par numéro de reçu ou par numéro client)")
     public ResponseEntity<Page<RecuListItemResponse>> getRecusPayes(
@@ -46,18 +48,21 @@ public class RecuController {
         return ResponseEntity.ok(recuService.getRecusPayes(numeroRecu, numeroClient, page, size));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_CREATE')")
     @PostMapping("/client/{clientId}")
     @Operation(summary = "Ouvrir le reçu en cours d'un client, ou le mettre à jour s'il existe déjà")
     public ResponseEntity<RecuDetailResponse> ouvrirRecu(@PathVariable Long clientId) {
         return ResponseEntity.ok(recuService.ouvrirRecu(clientId));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Afficher un reçu : documents, totaux et versements")
     public ResponseEntity<RecuDetailResponse> getRecu(@PathVariable Long id) {
         return ResponseEntity.ok(recuService.getRecu(id));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_PAY')")
     @PostMapping("/{id}/versements")
     @Operation(summary = "Enregistrer un versement, réparti sur les documents impayés les plus anciens")
     public ResponseEntity<RecuDetailResponse> enregistrerVersement(
@@ -66,6 +71,7 @@ public class RecuController {
         return new ResponseEntity<>(recuService.enregistrerVersement(id, request), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_PAY')")
     @DeleteMapping("/{id}/versements/{versementId}")
     @Operation(summary = "Annuler un versement : les documents, le solde prépayé et le reçu sont remis à jour")
     public ResponseEntity<RecuDetailResponse> annulerVersement(
@@ -74,6 +80,7 @@ public class RecuController {
         return ResponseEntity.ok(recuService.annulerVersement(id, versementId));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Imprimer le reçu (layoutKey : AVEC_ENTETE ou SANS_ENTETE)")
     public ResponseEntity<byte[]> genererPdf(
@@ -85,12 +92,14 @@ public class RecuController {
         return new ResponseEntity<>(recuService.genererPdf(id, layoutKey), headers, HttpStatus.OK);
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_VALIDATE')")
     @PostMapping("/{id}/valider")
     @Operation(summary = "Valider un reçu payé")
     public ResponseEntity<RecuDetailResponse> valider(@PathVariable Long id) {
         return ResponseEntity.ok(recuService.valider(id));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un reçu en cours sans versement")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {

@@ -25,7 +25,7 @@ public class DashboardController {
 
     @Operation(summary = "Tableau de bord Super Agent et Master", description = "Retourne les KPIs, états des ordres, ordres récents, clients récents et alertes de stock.")
     @ApiResponse(responseCode = "200", description = "Données du tableau de bord retournées avec succès")
-    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER') and @garageAccess.allowed('DASHBOARD_READ')")
     @GetMapping("/super-agent")
     public ResponseEntity<DashboardSuperAgentResponseDTO> getSuperAgentDashboard() {
         return ResponseEntity.ok(dashboardService.getSuperAgentDashboard());
@@ -33,7 +33,7 @@ public class DashboardController {
 
     @Operation(summary = "Tableau de bord Agent", description = "Retourne les KPIs agent (Clients, Véhicules, Bons en attente), états des ordres, clients récents et bons en attente.")
     @ApiResponse(responseCode = "200", description = "Données du tableau de bord agent retournées avec succès")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT')")
+    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT') and @garageAccess.allowed('DASHBOARD_READ')")
     @GetMapping("/agent")
     public ResponseEntity<DashboardAgentResponse> getAgentDashboard() {
         return ResponseEntity.ok(dashboardService.getAgentDashboard());
@@ -41,7 +41,7 @@ public class DashboardController {
 
     @Operation(summary = "Tableau de bord Chef d'Atelier", description = "Retourne les KPIs chef d'atelier (Bons à valider, Véhicules enregistrés), états des ordres et bons en attente de validation.")
     @ApiResponse(responseCode = "200", description = "Données du tableau de bord chef d'atelier retournées avec succès")
-    @PreAuthorize("hasAnyRole('CHEF_ATELIER', 'SUPER_AGENT')")
+    @PreAuthorize("hasAnyRole('CHEF_ATELIER', 'SUPER_AGENT') and @garageAccess.allowed('DASHBOARD_READ')")
     @GetMapping("/chef-atelier")
     public ResponseEntity<DashboardChefAtelierResponse> getChefAtelierDashboard() {
         return ResponseEntity.ok(dashboardService.getChefAtelierDashboard());
@@ -49,7 +49,7 @@ public class DashboardController {
 
     @Operation(summary = "Tableau de bord Agent Magasin", description = "Retourne les KPIs agent magasin (Bons à valider, Véhicules enregistrés), états des ordres et bons en attente de validation.")
     @ApiResponse(responseCode = "200", description = "Données du tableau de bord agent magasin retournées avec succès")
-    @PreAuthorize("hasAnyRole('AGENT_MAGASIN', 'SUPER_AGENT', 'CHEF_ATELIER')")
+    @PreAuthorize("hasAnyRole('AGENT_MAGASIN', 'SUPER_AGENT', 'CHEF_ATELIER') and @garageAccess.allowed('DASHBOARD_READ')")
     @GetMapping("/agent-magasin")
     public ResponseEntity<DashboardAgentMagasinResponse> getAgentMagasinDashboard() {
         return ResponseEntity.ok(dashboardService.getAgentMagasinDashboard());

@@ -156,13 +156,9 @@ public class AuthController {
     @PostMapping("/signup")
     @Operation(summary = "Inscription d'un nouvel utilisateur")
     public ResponseEntity<?> signup(@RequestBody @jakarta.validation.Valid RegisterRequest request) {
-        // Un compte technicien n'est jamais créé par auto-inscription publique : uniquement
-        // via le endpoint staff protégé (TechnicienController / écran gestion/techniciens),
-        // qui passe par AuthServiceImpl.register() avec un appelant Agent authentifié.
-        // Rejet explicite ici en plus du garde-fou dans register() (défense en profondeur).
-        if (request.type() == TypeUser.TECHNICIEN) {
+        if (request.type() != TypeUser.CLIENT) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("message", "La création d'un compte technicien n'est pas autorisée via l'inscription publique."));
+                    .body(Map.of("message", "L'inscription publique est réservée aux clients."));
         }
         authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).build();

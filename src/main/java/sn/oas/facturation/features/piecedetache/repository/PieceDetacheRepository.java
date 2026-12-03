@@ -17,6 +17,18 @@ import java.util.List;
 @Repository
 public interface PieceDetacheRepository extends JpaRepository<PieceDetache, Long>, JpaSpecificationExecutor<PieceDetache> {
 
+    @Query("""
+            SELECT new sn.oas.facturation.features.piecedetache.dto.LigneInventaire(
+                p.id, p.designation, p.reference, c.nom, p.stockMagasin, p.stockAtelier, p.qteReelle, p.seuilMinimum)
+            FROM PDP p LEFT JOIN p.categorie c
+            WHERE p.statut = sn.oas.facturation.features.piecedetache.data.enums.StatutPiece.ACTIF
+                AND (:tousGarages = true OR p.garage.id = :garageId)
+                AND (LOWER(p.designation) LIKE :keyword OR LOWER(p.reference) LIKE :keyword OR LOWER(c.nom) LIKE :keyword)
+            """)
+    Page<sn.oas.facturation.features.piecedetache.dto.LigneInventaire> rechercherInventaire(
+            @Param("garageId") Long garageId, @Param("tousGarages") boolean tousGarages,
+            @Param("keyword") String keyword, Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM PieceDetache p WHERE p.id = :id")
     java.util.Optional<PieceDetache> findByIdForUpdate(@Param("id") Long id);

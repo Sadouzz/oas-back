@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.fournisseur.data.entity.Fournisseur;
 import sn.oas.facturation.features.fournisseur.dto.FournisseurListResponse;
@@ -20,6 +21,7 @@ public class FournisseurController {
     private final FournisseurService fournisseurService;
 
     @GetMapping
+    @PreAuthorize("!hasAnyRole('SUPER_AGENT','MASTER','AGENT','CHEF_ATELIER','AGENT_MAGASIN') or @garageAccess.allowed('SUPPLIER_READ')")
     @Operation(summary = "Lister tous les fournisseurs ou rechercher par mot-clé")
     public ResponseEntity<Page<FournisseurListResponse>> getFournisseurs(
             @RequestParam(required = false) String keyword,
@@ -32,6 +34,7 @@ public class FournisseurController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("!hasAnyRole('SUPER_AGENT','MASTER','AGENT','CHEF_ATELIER','AGENT_MAGASIN') or @garageAccess.allowed('SUPPLIER_READ')")
     @Operation(summary = "Récupérer un fournisseur par son ID")
     public ResponseEntity<?> getFournisseurById(@PathVariable Long id){
         try {
@@ -42,6 +45,7 @@ public class FournisseurController {
     }
 
     @PostMapping({"", "/create"})
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_CREATE')")
     @Operation(summary = "Créer un nouveau fournisseur")
     public ResponseEntity<?> addFournisseur(@RequestBody FournisseurRequest request){
         try {
@@ -53,6 +57,7 @@ public class FournisseurController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_UPDATE')")
     @Operation(summary = "Mettre à jour un fournisseur")
     public ResponseEntity<?> updateFournisseur(@PathVariable Long id, @RequestBody FournisseurRequest request){
         try {
@@ -64,6 +69,7 @@ public class FournisseurController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_DELETE')")
     @Operation(summary = "Supprimer un fournisseur")
     public ResponseEntity<?> deleteFournisseur(@PathVariable Long id){
         try {
@@ -75,6 +81,7 @@ public class FournisseurController {
     }
 
     @PatchMapping("/{id}/archive")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_ARCHIVE')")
     @Operation(summary = "Archiver un fournisseur")
     public ResponseEntity<?> archiveFournisseur(@PathVariable Long id){
         try {
@@ -86,6 +93,7 @@ public class FournisseurController {
     }
 
     @PatchMapping("/{id}/unarchive")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_ARCHIVE')")
     @Operation(summary = "Désarchiver un fournisseur")
     public ResponseEntity<?> unarchiveFournisseur(@PathVariable Long id){
         try {

@@ -40,6 +40,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "201", description = "Bon de livraison créé avec succès"),
             @ApiResponse(responseCode = "400", description = "Données invalides ou bons de sortie non valides")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_CREATE')")
     @PostMapping
     public ResponseEntity<BonDeLivraisonResponse> create(@Valid @RequestBody BonDeLivraisonCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
@@ -49,6 +50,7 @@ public class BonDeLivraisonController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Liste paginée récupérée avec succès")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_READ')")
     @GetMapping
     public Page<BonDeLivraisonResponse> list(
             @Parameter(description = "Numéro de page (0 par défaut)") @RequestParam(defaultValue = "0") int page,
@@ -63,6 +65,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "200", description = "Bon de livraison trouvé"),
             @ApiResponse(responseCode = "404", description = "Bon de livraison introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_READ')")
     @GetMapping("/{id}")
     public BonDeLivraisonResponse get(@Parameter(description = "Identifiant du bon de livraison") @PathVariable Long id) {
         return service.get(id);
@@ -73,6 +76,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "200", description = "Fichier PDF généré avec succès"),
             @ApiResponse(responseCode = "404", description = "Bon de livraison introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_READ')")
     @GetMapping("/{id}/pdf")
     public ResponseEntity<byte[]> pdf(
             @Parameter(description = "Identifiant du bon de livraison") @PathVariable Long id,
@@ -88,6 +92,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "200", description = "Bons de sortie disponibles récupérés avec succès"),
             @ApiResponse(responseCode = "404", description = "Ordre de réparation introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_READ')")
     @GetMapping("/ordres-reparation/{ordreId}/bons-de-sortie")
     public List<BonDeSortieDisponibleResponse> bonsDeSortie(
             @Parameter(description = "Identifiant de l'ordre de réparation") @PathVariable Long ordreId) {
@@ -99,6 +104,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "200", description = "Contexte de livraison récupéré avec succès"),
             @ApiResponse(responseCode = "404", description = "Ordre de réparation introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_READ')")
     @GetMapping("/ordres-reparation/{ordreId}/contexte")
     public BonDeLivraisonOrdreContextResponse contexteOrdre(
             @Parameter(description = "Identifiant de l'ordre de réparation") @PathVariable Long ordreId) {
@@ -111,6 +117,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "400", description = "Données invalides ou statut d'ordre incompatible"),
             @ApiResponse(responseCode = "404", description = "Ordre de réparation introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_CONVERT')")
     @PostMapping("/ordres-reparation/{ordreId}/facture")
     public FactureDepuisOrdreResponse creerFactureDepuisOrdre(
             @Parameter(description = "Identifiant de l'ordre de réparation") @PathVariable Long ordreId,
@@ -125,6 +132,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "400", description = "Impossible de convertir le bon de livraison"),
             @ApiResponse(responseCode = "404", description = "Bon de livraison introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_CONVERT')")
     @PostMapping("/{id}/convertir-en-facture")
     public FactureResponse convertirEnFacture(
             @Parameter(description = "Identifiant du bon de livraison") @PathVariable Long id,
@@ -138,6 +146,7 @@ public class BonDeLivraisonController {
             @ApiResponse(responseCode = "400", description = "Impossible de convertir le bon de livraison"),
             @ApiResponse(responseCode = "404", description = "Bon de livraison introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('DELIVERY_NOTE_CONVERT')")
     @PostMapping("/{id}/convertir-en-note-de-prix")
     public NoteDePrixResponse convertirEnNote(
             @Parameter(description = "Identifiant du bon de livraison") @PathVariable Long id,

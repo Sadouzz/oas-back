@@ -24,18 +24,21 @@ public class AvoirTTCController {
 
     private final AvoirTTCService avoirTTCService;
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_CREATE')")
     @PostMapping
     @Operation(summary = "Créer un avoir TTC")
     public ResponseEntity<AvoirTTCResponse> create(@RequestBody AvoirTTCCreateRequest request) {
         return new ResponseEntity<>(AvoirTTCResponse.from(avoirTTCService.create(request)), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer un avoir TTC par son ID")
     public ResponseEntity<AvoirTTCResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(AvoirTTCResponse.from(avoirTTCService.getById(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
     @GetMapping
     @Operation(summary = "Récupérer tous les avoirs TTC ou rechercher par mot-clé")
     public ResponseEntity<?> getAll(
@@ -48,6 +51,7 @@ public class AvoirTTCController {
         return ResponseEntity.ok(avoirTTCService.getAll(page, size).map(AvoirTTCResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
     @GetMapping("/search")
     @Operation(summary = "Rechercher des avoirs TTC")
     public ResponseEntity<?> search(
@@ -60,12 +64,14 @@ public class AvoirTTCController {
         return ResponseEntity.ok(avoirTTCService.search(keyword).stream().map(AvoirTTCResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
     @GetMapping("/recent")
     @Operation(summary = "Récupérer les avoirs TTC récents")
     public ResponseEntity<List<AvoirTTCResponse>> getRecent() {
         return ResponseEntity.ok(avoirTTCService.getRecentAvoirs().stream().map(AvoirTTCResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un avoir TTC")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -73,6 +79,7 @@ public class AvoirTTCController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Générer le PDF d'un avoir TTC")
     public ResponseEntity<byte[]> generatePdf(@PathVariable Long id, @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey) {

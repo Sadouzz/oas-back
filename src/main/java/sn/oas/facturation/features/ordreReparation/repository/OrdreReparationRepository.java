@@ -118,25 +118,28 @@ public interface OrdreReparationRepository extends JpaRepository<OrdreReparation
         Long getQuantiteTotale();
     }
 
-    // Portail technicien : ordres où le technicien figure dans le diagnostic OU réparation.
+    // Inclut les affectations enregistrées directement sur l’ordre de travail.
+    String AFFECTATION_TECHNICIEN = "(d.technicien.id = :technicienId OR t2.id = :technicienId OR EXISTS (" +
+            "SELECT 1 FROM OrdreTravail ot JOIN ot.lignesTechniciens lt " +
+            "WHERE ot.ordreReparation.id = f.id AND lt.technicien.id = :technicienId))";
     @Query("SELECT DISTINCT f FROM OrdreReparation f " +
             "LEFT JOIN f.diagnostic d LEFT JOIN f.techniciensReparation t2 " +
-            "WHERE d.technicien.id = :technicienId OR t2.id = :technicienId " +
+            "WHERE " + AFFECTATION_TECHNICIEN + " " +
             "ORDER BY COALESCE(f.updatedAt, f.dateCreation) DESC, f.id DESC")
     List<OrdreReparation> findByTechnicienAssigne(@Param("technicienId") Long technicienId);
 
     @Query(value = "SELECT DISTINCT f FROM OrdreReparation f " +
             "LEFT JOIN f.diagnostic d LEFT JOIN f.techniciensReparation t2 " +
-            "WHERE d.technicien.id = :technicienId OR t2.id = :technicienId",
+            "WHERE " + AFFECTATION_TECHNICIEN,
            countQuery = "SELECT COUNT(DISTINCT f) FROM OrdreReparation f " +
             "LEFT JOIN f.diagnostic d LEFT JOIN f.techniciensReparation t2 " +
-            "WHERE d.technicien.id = :technicienId OR t2.id = :technicienId")
+            "WHERE " + AFFECTATION_TECHNICIEN)
     Page<OrdreReparation> findByTechnicienAssigne(@Param("technicienId") Long technicienId, Pageable pageable);
 
     @Query(value = "SELECT DISTINCT f FROM OrdreReparation f " +
             "LEFT JOIN f.diagnostic d LEFT JOIN f.techniciensReparation t2 " +
             "LEFT JOIN f.vehicule v " +
-            "WHERE (d.technicien.id = :technicienId OR t2.id = :technicienId) AND (" +
+            "WHERE " + AFFECTATION_TECHNICIEN + " AND (" +
             "LOWER(f.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -144,7 +147,7 @@ public interface OrdreReparationRepository extends JpaRepository<OrdreReparation
            countQuery = "SELECT COUNT(DISTINCT f) FROM OrdreReparation f " +
             "LEFT JOIN f.diagnostic d LEFT JOIN f.techniciensReparation t2 " +
             "LEFT JOIN f.vehicule v " +
-            "WHERE (d.technicien.id = :technicienId OR t2.id = :technicienId) AND (" +
+            "WHERE " + AFFECTATION_TECHNICIEN + " AND (" +
             "LOWER(f.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -153,6 +156,6 @@ public interface OrdreReparationRepository extends JpaRepository<OrdreReparation
 
     @Query("SELECT COUNT(DISTINCT f) FROM OrdreReparation f " +
            "LEFT JOIN f.diagnostic d LEFT JOIN f.techniciensReparation t2 " +
-           "WHERE (d.technicien.id = :technicienId OR t2.id = :technicienId) AND f.statut IN :statuts")
+           "WHERE " + AFFECTATION_TECHNICIEN + " AND f.statut IN :statuts")
     long countByTechnicienAssigneAndStatutIn(@Param("technicienId") Long technicienId, @Param("statuts") List<StatutOrdreReparation> statuts);
 }

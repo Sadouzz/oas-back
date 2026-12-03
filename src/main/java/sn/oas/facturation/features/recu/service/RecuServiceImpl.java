@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.client.repository.ClientRepository;
 import sn.oas.facturation.features.client.service.PortefeuilleClientService;
@@ -139,7 +140,7 @@ public class RecuServiceImpl implements RecuService {
     @Override
     @Transactional
     public RecuDetailResponse valider(Long id) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable avec l’id : " + id));
         if (recu.isEnCours()) {
             throw new BadRequestException("Le reçu " + recu.getNumero() + " n'est pas encore entièrement payé.");
@@ -155,7 +156,7 @@ public class RecuServiceImpl implements RecuService {
     @Override
     @Transactional
     public void supprimer(Long id) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
         if (!recu.isEnCours()) {
             throw new BadRequestException("Un reçu payé ne peut pas être supprimé.");
@@ -171,7 +172,7 @@ public class RecuServiceImpl implements RecuService {
     @Override
     @Transactional
     public RecuDetailResponse enregistrerVersement(Long id, VersementClientRequest request) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
         if (!recu.isEnCours()) {
             throw new BadRequestException("Le reçu " + recu.getNumero() + " est déjà entièrement payé.");
@@ -246,7 +247,7 @@ public class RecuServiceImpl implements RecuService {
     @Override
     @Transactional
     public RecuDetailResponse annulerVersement(Long id, Long versementId) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
         VersementClient versement = recu.getVersements().stream()
                 .filter(v -> v.getId().equals(versementId))
@@ -284,7 +285,7 @@ public class RecuServiceImpl implements RecuService {
 
     private void annulerPartFacture(LigneVersementClient ligne, boolean parSolde) {
         Long factureId = ligne.getFacture().getId();
-        Facture facture = factureRepository.findByIdForPaiement(factureId)
+        Facture facture = factureRepository.findByIdForPaiement(factureId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
         BigDecimal paye = facture.getMontantPaye() == null ? BigDecimal.ZERO : facture.getMontantPaye();
         BigDecimal nouveauPaye = paye.subtract(ligne.getMontant()).max(BigDecimal.ZERO);
@@ -311,7 +312,7 @@ public class RecuServiceImpl implements RecuService {
     }
 
     private void annulerPartNoteDePrix(Long noteId, BigDecimal part) {
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId)
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteId));
         BigDecimal total = note.getMontantTotal() == null ? BigDecimal.ZERO : note.getMontantTotal();
         BigDecimal paye = note.getMontantPaye() == null ? BigDecimal.ZERO : note.getMontantPaye();
@@ -332,7 +333,7 @@ public class RecuServiceImpl implements RecuService {
 
     /** Crée le reçu RC d'une facture et met à jour la facture, le solde prépayé et l'ordre de réparation. */
     private RecuFacture payerFacture(Long factureId, BigDecimal montant, String modePaiement, String remarque) {
-        Facture facture = factureRepository.findByIdForPaiement(factureId)
+        Facture facture = factureRepository.findByIdForPaiement(factureId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
         if (facture.getStatutPaiement() == StatutPaiement.PAYE) {
             throw new BadRequestException("La facture " + facture.getNumero() + " est déjà totalement payée");
@@ -410,7 +411,7 @@ public class RecuServiceImpl implements RecuService {
     }
 
     private NoteDePrix payerNoteDePrix(Long noteId, BigDecimal part, String mode) {
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId)
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteId));
         BigDecimal total = note.getMontantTotal() == null ? BigDecimal.ZERO : note.getMontantTotal();
         BigDecimal paye = note.getMontantPaye() == null ? BigDecimal.ZERO : note.getMontantPaye();
@@ -529,7 +530,7 @@ public class RecuServiceImpl implements RecuService {
     }
 
     private Recu trouverRecu(Long id) {
-        return recuRepository.findById(id)
+        return recuRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
     }
 
