@@ -37,7 +37,9 @@ public class ActivityLogFilter extends OncePerRequestFilter {
 
     private static final List<String> EXCLUDED_PREFIXES = List.of(
             "/swagger-ui", "/v3/api-docs", "/swagger-resources", "/webjars",
-            "/actuator", "/ws", "/ws-raw", "/error", "/favicon");
+            "/actuator", "/ws", "/ws-raw", "/error", "/favicon",
+            // Notifications non tracées : appels répétés (polling) sans intérêt pour le journal
+            "/api/notifications");
 
     private static final Set<String> SKIPPED_SEGMENTS = Set.of("api", "admin");
     private static final Pattern ID_SEGMENT = Pattern.compile("^(\\d+|[0-9a-fA-F-]{32,36})$");
