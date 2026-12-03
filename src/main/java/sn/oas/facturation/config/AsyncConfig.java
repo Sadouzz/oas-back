@@ -21,5 +21,18 @@ public class AsyncConfig {
         executor.initialize();
         return executor;
     }
+
+    /** Écriture du journal d'activité hors du fil de la requête. Si la file est pleine, l'entrée est abandonnée. */
+    @Bean(name = "auditTaskExecutor")
+    public Executor auditTaskExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(5000);
+        executor.setThreadNamePrefix("OasAudit-");
+        executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());
+        executor.initialize();
+        return executor;
+    }
 }
 

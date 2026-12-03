@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class DatabaseResetKeepAgentsRunner implements ApplicationRunner {
 
-    private static final String MARKER_ID = "20261203_reset_keep_agents_only";
+    private static final String MARKER_ID = "20261203_reset_keep_agents_only_v2";
 
     private final JdbcTemplate jdbcTemplate;
 

@@ -17,6 +17,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import sn.oas.facturation.features.activityLog.service.ActivityLogService;
+import sn.oas.facturation.features.activityLog.web.ActivityLogFilter;
+import sn.oas.facturation.features.connectionHistory.service.ConnectionHistoryService;
 
 import java.util.List;
 
@@ -28,6 +31,8 @@ public class WebSecurityConfig {
 
     private final AuthTokenFilter authTokenFilter;
     private final AuthEntryPointJwt unauthorizedHandler;
+    private final ActivityLogService activityLogService;
+    private final ConnectionHistoryService connectionHistoryService;
 
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
@@ -130,6 +135,10 @@ public class WebSecurityConfig {
         http.addFilterBefore(
                 authTokenFilter,
                 UsernamePasswordAuthenticationFilter.class);
+        // Journal d'activité : après le filtre JWT pour connaître l'utilisateur.
+        http.addFilterAfter(
+                new ActivityLogFilter(activityLogService, connectionHistoryService),
+                AuthTokenFilter.class);
 
         return http.build();
     }
