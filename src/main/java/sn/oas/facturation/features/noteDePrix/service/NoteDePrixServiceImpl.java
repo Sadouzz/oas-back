@@ -605,17 +605,9 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
             jakarta.persistence.criteria.Expression<String> numeroChassis = coalesceText(cb,
                     vehiculeDirect.<String>get("numeroChassis"), vehiculeOrdre.<String>get("numeroChassis"));
 
-            jakarta.persistence.criteria.Expression<String> matriculeClient = coalesceText(cb,
-                    clientDirect.<String>get("matricule"), clientOrdre.<String>get("matricule"),
-                    clientVehiculeOrdre.<String>get("matricule"));
-
-            jakarta.persistence.criteria.Expression<String> prenom = coalesceText(cb,
-                    clientDirect.<String>get("firstName"), clientOrdre.<String>get("firstName"),
-                    clientVehiculeOrdre.<String>get("firstName"));
-            jakarta.persistence.criteria.Expression<String> nom = coalesceText(cb,
-                    clientDirect.<String>get("lastName"), clientOrdre.<String>get("lastName"),
-                    clientVehiculeOrdre.<String>get("lastName"));
-            jakarta.persistence.criteria.Expression<String> nomComplet = cb.concat(cb.concat(prenom, " "), nom);
+            // Client hérite de User (JOINED) : ses attributs sont filtrés via une sous-requête EXISTS.
+            java.util.List<jakarta.persistence.criteria.From<?, ?>> clients = java.util.List.of(
+                    clientDirect, clientOrdre, clientVehiculeOrdre);
 
             if (motCle != null) {
                 String pattern = "%" + motCle + "%";
@@ -628,10 +620,8 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
                         cb.like(cb.lower(numeroChassis), pattern),
                         cb.like(cb.lower(marque), pattern),
                         cb.like(cb.lower(modele), pattern),
-                        cb.like(cb.lower(matriculeClient), pattern),
-                        cb.like(cb.lower(prenom), pattern),
-                        cb.like(cb.lower(nom), pattern),
-                        cb.like(cb.lower(nomComplet), pattern)));
+                        sn.oas.facturation.shared.criteria.ClientCriteriaSupport.clientCorrespond(query, cb, clients,
+                                c -> sn.oas.facturation.shared.criteria.ClientCriteriaSupport.rechercheTexte(cb, c, motCle, false))));
             }
 
             if (numFiltre != null) {
@@ -643,7 +633,9 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
             }
 
             if (finalMatriculeFiltre != null) {
-                predicates.add(cb.like(cb.lower(matriculeClient), "%" + finalMatriculeFiltre.toLowerCase() + "%"));
+                String motifMatricule = "%" + finalMatriculeFiltre.toLowerCase() + "%";
+                predicates.add(sn.oas.facturation.shared.criteria.ClientCriteriaSupport.clientCorrespond(query, cb, clients,
+                        c -> cb.like(cb.lower(cb.coalesce(c.<String>get("matricule"), "")), motifMatricule)));
             }
 
             if (finalClientIdFilter != null) {
@@ -652,12 +644,8 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
             }
 
             if (finalClientTexte != null) {
-                String pattern = "%" + finalClientTexte.toLowerCase() + "%";
-                predicates.add(cb.or(
-                        cb.like(cb.lower(matriculeClient), pattern),
-                        cb.like(cb.lower(prenom), pattern),
-                        cb.like(cb.lower(nom), pattern),
-                        cb.like(cb.lower(nomComplet), pattern)));
+                predicates.add(sn.oas.facturation.shared.criteria.ClientCriteriaSupport.clientCorrespond(query, cb, clients,
+                        c -> sn.oas.facturation.shared.criteria.ClientCriteriaSupport.rechercheTexte(cb, c, finalClientTexte, false)));
             }
 
             if (statut != null && !statut.isBlank()) {
@@ -693,9 +681,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     private static jakarta.persistence.criteria.Expression<String> coalesceText(
             jakarta.persistence.criteria.CriteriaBuilder cb,
             jakarta.persistence.criteria.Expression<String>... expressions) {
-        jakarta.persistence.criteria.Expression<String> result = cb.coalesce(expressions[0], "");
-        for (int i = 1; i < expressions.length; i++) result = cb.coalesce(result, expressions[i]);
-        return result;
+        return sn.oas.facturation.shared.criteria.ClientCriteriaSupport.coalesceText(cb, expressions);
     }
 
     @Override

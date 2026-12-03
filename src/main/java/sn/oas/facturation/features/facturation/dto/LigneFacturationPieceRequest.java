@@ -7,6 +7,7 @@ import lombok.Data;
 @Data
 public class LigneFacturationPieceRequest {
     private Long id;
+    private Long ligneSourceId;
     private Long pieceId;
     private Integer quantite;
     private Integer prix;

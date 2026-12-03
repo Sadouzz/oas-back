@@ -2,18 +2,20 @@ package sn.oas.facturation.features.avoirHT.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
 import sn.oas.facturation.features.avoirHT.dto.request.AvoirHTCreateRequest;
 import sn.oas.facturation.features.avoirHT.dto.response.AvoirHTResponse;
 import sn.oas.facturation.features.avoirHT.service.AvoirHTService;
+import sn.oas.facturation.features.facturation.dto.AvoirUpdateRequest;
+import sn.oas.facturation.features.facturation.dto.DocumentRetournableResponseDto;
 
 import java.util.List;
 
@@ -21,16 +23,40 @@ import java.util.List;
 @RequestMapping("/api/avoirs-ht")
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
-@Tag(name = "Avoirs HT", description = "API pour la gestion des avoirs Hors Taxe")
+@Tag(name = "Avoirs HT", description = "API pour la gestion des avoirs HT rattachés aux notes de prix")
 public class AvoirHTController {
 
     private final AvoirHTService avoirHTService;
 
     @PreAuthorize("@garageAccess.allowed('CREDIT_HT_CREATE')")
     @PostMapping
-    @Operation(summary = "Créer un avoir HT")
-    public ResponseEntity<AvoirHTResponse> create(@RequestBody AvoirHTCreateRequest request) {
+    @Operation(summary = "Créer un avoir HT rattaché à une note de prix")
+    public ResponseEntity<AvoirHTResponse> create(@Valid @RequestBody AvoirHTCreateRequest request) {
         return new ResponseEntity<>(AvoirHTResponse.from(avoirHTService.create(request)), HttpStatus.CREATED);
+    }
+
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_UPDATE')")
+    @PutMapping("/{id}")
+    @Operation(summary = "Modifier un avoir HT (ajout / retrait / modification de pièces et main-d'œuvre)")
+    public ResponseEntity<AvoirHTResponse> update(@PathVariable Long id, @Valid @RequestBody AvoirUpdateRequest request) {
+        return ResponseEntity.ok(AvoirHTResponse.from(avoirHTService.update(id, request)));
+    }
+
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
+    @GetMapping("/note-de-prix/{noteDePrixId}")
+    @Operation(summary = "Lister les avoirs HT rattachés à une note de prix")
+    public ResponseEntity<List<AvoirHTResponse>> getByNoteDePrix(@PathVariable Long noteDePrixId) {
+        return ResponseEntity.ok(avoirHTService.getByNoteDePrixId(noteDePrixId).stream()
+                .map(AvoirHTResponse::from).toList());
+    }
+
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
+    @GetMapping("/note-de-prix/{noteDePrixId}/retournables")
+    @Operation(summary = "Récupérer les lignes et quantités restantes retournables d'une note de prix")
+    public ResponseEntity<DocumentRetournableResponseDto> getLignesRetournables(
+            @PathVariable Long noteDePrixId,
+            @RequestParam(required = false) Long exclureAvoirId) {
+        return ResponseEntity.ok(avoirHTService.getLignesRetournables(noteDePrixId, exclureAvoirId));
     }
 
     @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")

@@ -12,12 +12,14 @@ import java.util.List;
 public interface AvoirTTCRepository extends JpaRepository<AvoirTTC, Long> {
 
     @Query(value = "SELECT a FROM AvoirTTC a " +
+            "LEFT JOIN a.facture f " +
             "LEFT JOIN a.vehicule v " +
             "LEFT JOIN a.client c " +
             "LEFT JOIN a.ordreReparation o " +
             "LEFT JOIN o.vehicule ov " +
             "LEFT JOIN ov.client ovc " +
             "WHERE LOWER(a.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(COALESCE(f.numero, '')) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(a.remarque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -33,12 +35,14 @@ public interface AvoirTTCRepository extends JpaRepository<AvoirTTC, Long> {
     List<AvoirTTC> searchAvoirsTTC(@Param("keyword") String keyword);
 
     @Query(value = "SELECT a FROM AvoirTTC a " +
+            "LEFT JOIN a.facture f " +
             "LEFT JOIN a.vehicule v " +
             "LEFT JOIN a.client c " +
             "LEFT JOIN a.ordreReparation o " +
             "LEFT JOIN o.vehicule ov " +
             "LEFT JOIN ov.client ovc " +
             "WHERE LOWER(a.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(COALESCE(f.numero, '')) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(a.remarque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -52,12 +56,14 @@ public interface AvoirTTCRepository extends JpaRepository<AvoirTTC, Long> {
             "LOWER(ovc.lastName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(CONCAT(ovc.firstName, ' ', ovc.lastName)) LIKE LOWER(CONCAT('%', :keyword, '%'))",
            countQuery = "SELECT COUNT(a) FROM AvoirTTC a " +
+            "LEFT JOIN a.facture f " +
             "LEFT JOIN a.vehicule v " +
             "LEFT JOIN a.client c " +
             "LEFT JOIN a.ordreReparation o " +
             "LEFT JOIN o.vehicule ov " +
             "LEFT JOIN ov.client ovc " +
             "WHERE LOWER(a.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(COALESCE(f.numero, '')) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(a.remarque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -73,6 +79,13 @@ public interface AvoirTTCRepository extends JpaRepository<AvoirTTC, Long> {
     org.springframework.data.domain.Page<AvoirTTC> searchAvoirsTTC(@Param("keyword") String keyword, org.springframework.data.domain.Pageable pageable);
 
     List<AvoirTTC> findTop5ByOrderByDateCreationDesc();
+
+    List<AvoirTTC> findByFactureIdOrderByDateCreationDesc(Long factureId);
+
+    @Query("SELECT COALESCE(SUM(COALESCE(a.montantTotal, a.montantTTC, 0)), 0) FROM AvoirTTC a "
+            + "WHERE a.facture.id = :factureId "
+            + "AND a.statut <> sn.oas.facturation.features.facturation.data.enums.StatutFacturation.ANNULEE")
+    java.math.BigDecimal sumMontantTotalByFactureId(@Param("factureId") Long factureId);
 
     @Query("SELECT DISTINCT a FROM AvoirTTC a "
             + "LEFT JOIN FETCH a.client c "

@@ -53,6 +53,7 @@ import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
 import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 import sn.oas.facturation.shared.exception.BadRequestException;
+import sn.oas.facturation.shared.criteria.ClientCriteriaSupport;
 import sn.oas.facturation.shared.exception.ResourceAlreadyExistsException;
 import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 
@@ -583,30 +584,13 @@ public class FactureServiceImpl implements FactureService {
             jakarta.persistence.criteria.Expression<String> numeroChassis = coalesceText(cb,
                     vehiculeDirect.<String>get("numeroChassis"), vehiculeOrdre.<String>get("numeroChassis"));
 
-            jakarta.persistence.criteria.Expression<String> matriculeClient = coalesceText(cb,
-                    clientDirect.<String>get("matricule"), clientOrdre.<String>get("matricule"),
-                    clientVehiculeOrdre.<String>get("matricule"), clientVehiculeDirect.<String>get("matricule"));
-            jakarta.persistence.criteria.Expression<String> numeroClient = coalesceText(cb,
-                    clientDirect.<String>get("codeClient"), clientOrdre.<String>get("codeClient"),
-                    clientVehiculeOrdre.<String>get("codeClient"), clientVehiculeDirect.<String>get("codeClient"));
-            jakarta.persistence.criteria.Expression<String> telephone = coalesceText(cb,
-                    clientDirect.<String>get("phone"), clientOrdre.<String>get("phone"),
-                    clientVehiculeOrdre.<String>get("phone"), clientVehiculeDirect.<String>get("phone"));
-            jakarta.persistence.criteria.Expression<String> telephoneChiffres = cb.function("regexp_replace", String.class,
-                    telephone, cb.literal("[^0-9]"), cb.literal(""), cb.literal("g"));
-
-            jakarta.persistence.criteria.Expression<String> prenom = coalesceText(cb,
-                    clientDirect.<String>get("firstName"), clientOrdre.<String>get("firstName"),
-                    clientVehiculeOrdre.<String>get("firstName"), clientVehiculeDirect.<String>get("firstName"));
-            jakarta.persistence.criteria.Expression<String> nom = coalesceText(cb,
-                    clientDirect.<String>get("lastName"), clientOrdre.<String>get("lastName"),
-                    clientVehiculeOrdre.<String>get("lastName"), clientVehiculeDirect.<String>get("lastName"));
-            jakarta.persistence.criteria.Expression<String> nomComplet = cb.concat(cb.concat(prenom, " "), nom);
+            // Client hérite de User (JOINED) : ses attributs sont filtrés via une sous-requête EXISTS.
+            java.util.List<jakarta.persistence.criteria.From<?, ?>> clients = java.util.List.of(
+                    clientDirect, clientOrdre, clientVehiculeOrdre, clientVehiculeDirect);
 
             if (motCle != null) {
                 String pattern = "%" + motCle + "%";
-                java.util.List<jakarta.persistence.criteria.Predicate> motsCles = new java.util.ArrayList<>();
-                motsCles.add(cb.or(
+                predicates.add(cb.or(
                         cb.like(cb.lower(cb.coalesce(root.<String>get("numero"), "")), pattern),
                         cb.like(cb.lower(cb.coalesce(root.<String>get("remarque"), "")), pattern),
                         cb.like(cb.lower(cb.coalesce(root.<String>get("numeroBonDeCommande"), "")), pattern),
@@ -615,17 +599,8 @@ public class FactureServiceImpl implements FactureService {
                         cb.like(cb.lower(numeroChassis), pattern),
                         cb.like(cb.lower(marque), pattern),
                         cb.like(cb.lower(modele), pattern),
-                        cb.like(cb.lower(numeroClient), pattern),
-                        cb.like(cb.lower(matriculeClient), pattern),
-                        cb.like(cb.lower(prenom), pattern),
-                        cb.like(cb.lower(nom), pattern),
-                        cb.like(cb.lower(nomComplet), pattern),
-                        cb.like(cb.lower(telephone), pattern)));
-                String chiffres = motCle.replaceAll("[^0-9]", "");
-                if (chiffres.length() >= 6) {
-                    motsCles.add(cb.like(telephoneChiffres, "%" + chiffres + "%"));
-                }
-                predicates.add(cb.or(motsCles.toArray(jakarta.persistence.criteria.Predicate[]::new)));
+                        ClientCriteriaSupport.clientCorrespond(query, cb, clients,
+                                c -> ClientCriteriaSupport.rechercheTexte(cb, c, motCle, true))));
             }
 
             if (numFiltre != null) {
@@ -637,11 +612,14 @@ public class FactureServiceImpl implements FactureService {
             }
 
             if (finalMatriculeFiltre != null) {
-                predicates.add(cb.like(cb.lower(matriculeClient), "%" + finalMatriculeFiltre.toLowerCase() + "%"));
+                String motifMatricule = "%" + finalMatriculeFiltre.toLowerCase() + "%";
+                predicates.add(ClientCriteriaSupport.clientCorrespond(query, cb, clients,
+                        c -> cb.like(cb.lower(cb.coalesce(c.<String>get("matricule"), "")), motifMatricule)));
             }
 
             if (finalTelephoneClientFiltre != null && !finalTelephoneClientFiltre.isBlank()) {
-                predicates.add(cb.like(telephoneChiffres, "%" + finalTelephoneClientFiltre + "%"));
+                predicates.add(ClientCriteriaSupport.clientCorrespond(query, cb, clients,
+                        c -> cb.like(ClientCriteriaSupport.telephoneChiffres(cb, c), "%" + finalTelephoneClientFiltre + "%")));
             }
 
             if (finalClientIdFilter != null) {
@@ -653,19 +631,8 @@ public class FactureServiceImpl implements FactureService {
             }
 
             if (finalClientTexte != null) {
-                String pattern = "%" + finalClientTexte.toLowerCase() + "%";
-                java.util.List<jakarta.persistence.criteria.Predicate> clientPredicates = new java.util.ArrayList<>();
-                clientPredicates.add(cb.like(cb.lower(matriculeClient), pattern));
-                clientPredicates.add(cb.like(cb.lower(numeroClient), pattern));
-                clientPredicates.add(cb.like(cb.lower(prenom), pattern));
-                clientPredicates.add(cb.like(cb.lower(nom), pattern));
-                clientPredicates.add(cb.like(cb.lower(nomComplet), pattern));
-                clientPredicates.add(cb.like(cb.lower(telephone), pattern));
-                String chiffres = finalClientTexte.replaceAll("[^0-9]", "");
-                if (chiffres.length() >= 6) {
-                    clientPredicates.add(cb.like(telephoneChiffres, "%" + chiffres + "%"));
-                }
-                predicates.add(cb.or(clientPredicates.toArray(jakarta.persistence.criteria.Predicate[]::new)));
+                predicates.add(ClientCriteriaSupport.clientCorrespond(query, cb, clients,
+                        c -> ClientCriteriaSupport.rechercheTexte(cb, c, finalClientTexte, true)));
             }
 
             if (statut != null && !statut.isBlank()) {
@@ -700,9 +667,7 @@ public class FactureServiceImpl implements FactureService {
     private static jakarta.persistence.criteria.Expression<String> coalesceText(
             jakarta.persistence.criteria.CriteriaBuilder cb,
             jakarta.persistence.criteria.Expression<String>... expressions) {
-        jakarta.persistence.criteria.Expression<String> result = cb.coalesce(expressions[0], "");
-        for (int i = 1; i < expressions.length; i++) result = cb.coalesce(result, expressions[i]);
-        return result;
+        return ClientCriteriaSupport.coalesceText(cb, expressions);
     }
 
     @Override

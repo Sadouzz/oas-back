@@ -12,12 +12,14 @@ import java.util.List;
 public interface AvoirHTRepository extends JpaRepository<AvoirHT, Long> {
 
     @Query(value = "SELECT a FROM AvoirHT a " +
+            "LEFT JOIN a.noteDePrix n " +
             "LEFT JOIN a.vehicule v " +
             "LEFT JOIN a.client c " +
             "LEFT JOIN a.ordreReparation o " +
             "LEFT JOIN o.vehicule ov " +
             "LEFT JOIN ov.client ovc " +
             "WHERE LOWER(a.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(COALESCE(n.numero, '')) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(a.remarque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -33,12 +35,14 @@ public interface AvoirHTRepository extends JpaRepository<AvoirHT, Long> {
     List<AvoirHT> searchAvoirsHT(@Param("keyword") String keyword);
 
     @Query(value = "SELECT a FROM AvoirHT a " +
+            "LEFT JOIN a.noteDePrix n " +
             "LEFT JOIN a.vehicule v " +
             "LEFT JOIN a.client c " +
             "LEFT JOIN a.ordreReparation o " +
             "LEFT JOIN o.vehicule ov " +
             "LEFT JOIN ov.client ovc " +
             "WHERE LOWER(a.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(COALESCE(n.numero, '')) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(a.remarque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -52,12 +56,14 @@ public interface AvoirHTRepository extends JpaRepository<AvoirHT, Long> {
             "LOWER(ovc.lastName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(CONCAT(ovc.firstName, ' ', ovc.lastName)) LIKE LOWER(CONCAT('%', :keyword, '%'))",
            countQuery = "SELECT COUNT(a) FROM AvoirHT a " +
+            "LEFT JOIN a.noteDePrix n " +
             "LEFT JOIN a.vehicule v " +
             "LEFT JOIN a.client c " +
             "LEFT JOIN a.ordreReparation o " +
             "LEFT JOIN o.vehicule ov " +
             "LEFT JOIN ov.client ovc " +
             "WHERE LOWER(a.numero) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(COALESCE(n.numero, '')) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(a.remarque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.immatriculation) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
             "LOWER(v.marque) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -73,6 +79,13 @@ public interface AvoirHTRepository extends JpaRepository<AvoirHT, Long> {
     org.springframework.data.domain.Page<AvoirHT> searchAvoirsHT(@Param("keyword") String keyword, org.springframework.data.domain.Pageable pageable);
 
     List<AvoirHT> findTop5ByOrderByDateCreationDesc();
+
+    List<AvoirHT> findByNoteDePrixIdOrderByDateCreationDesc(Long noteDePrixId);
+
+    @Query("SELECT COALESCE(SUM(COALESCE(a.montantTotal, a.montantHT, 0)), 0) FROM AvoirHT a "
+            + "WHERE a.noteDePrix.id = :noteDePrixId "
+            + "AND a.statut <> sn.oas.facturation.features.facturation.data.enums.StatutFacturation.ANNULEE")
+    java.math.BigDecimal sumMontantTotalByNoteDePrixId(@Param("noteDePrixId") Long noteDePrixId);
 
     @Query("SELECT DISTINCT a FROM AvoirHT a "
             + "LEFT JOIN FETCH a.client c "

@@ -2,16 +2,19 @@ package sn.oas.facturation.features.avoirTTC.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.avoirTTC.dto.AvoirTTCCreateRequest;
 import sn.oas.facturation.features.avoirTTC.dto.AvoirTTCResponse;
 import sn.oas.facturation.features.avoirTTC.service.AvoirTTCService;
+import sn.oas.facturation.features.facturation.dto.AvoirUpdateRequest;
+import sn.oas.facturation.features.facturation.dto.DocumentRetournableResponseDto;
 
 import java.util.List;
 
@@ -19,16 +22,40 @@ import java.util.List;
 @RequestMapping("/api/avoirs-ttc")
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
-@Tag(name = "Avoirs TTC", description = "API pour la gestion des avoirs Toutes Taxes Comprises")
+@Tag(name = "Avoirs TTC", description = "API pour la gestion des avoirs TTC rattachés aux factures")
 public class AvoirTTCController {
 
     private final AvoirTTCService avoirTTCService;
 
     @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_CREATE')")
     @PostMapping
-    @Operation(summary = "Créer un avoir TTC")
-    public ResponseEntity<AvoirTTCResponse> create(@RequestBody AvoirTTCCreateRequest request) {
+    @Operation(summary = "Créer un avoir TTC rattaché à une facture")
+    public ResponseEntity<AvoirTTCResponse> create(@Valid @RequestBody AvoirTTCCreateRequest request) {
         return new ResponseEntity<>(AvoirTTCResponse.from(avoirTTCService.create(request)), HttpStatus.CREATED);
+    }
+
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_UPDATE')")
+    @PutMapping("/{id}")
+    @Operation(summary = "Modifier un avoir TTC (ajout / retrait / modification de pièces et main-d'œuvre)")
+    public ResponseEntity<AvoirTTCResponse> update(@PathVariable Long id, @Valid @RequestBody AvoirUpdateRequest request) {
+        return ResponseEntity.ok(AvoirTTCResponse.from(avoirTTCService.update(id, request)));
+    }
+
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
+    @GetMapping("/facture/{factureId}")
+    @Operation(summary = "Lister les avoirs TTC rattachés à une facture")
+    public ResponseEntity<List<AvoirTTCResponse>> getByFacture(@PathVariable Long factureId) {
+        return ResponseEntity.ok(avoirTTCService.getByFactureId(factureId).stream()
+                .map(AvoirTTCResponse::from).toList());
+    }
+
+    @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
+    @GetMapping("/facture/{factureId}/retournables")
+    @Operation(summary = "Récupérer les lignes et quantités restantes retournables d'une facture")
+    public ResponseEntity<DocumentRetournableResponseDto> getLignesRetournables(
+            @PathVariable Long factureId,
+            @RequestParam(required = false) Long exclureAvoirId) {
+        return ResponseEntity.ok(avoirTTCService.getLignesRetournables(factureId, exclureAvoirId));
     }
 
     @PreAuthorize("@garageAccess.allowed('CREDIT_TTC_READ')")
