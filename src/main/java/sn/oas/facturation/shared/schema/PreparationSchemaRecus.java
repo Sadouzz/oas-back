@@ -1,6 +1,7 @@
 package sn.oas.facturation.shared.schema;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import sn.oas.facturation.features.client.data.enums.TypeMouvementPortefeuille;
@@ -27,6 +28,7 @@ import java.util.stream.Collectors;
  * Seule PostgreSQL est concernée ; sur une autre base (tests), rien n'est fait.
  */
 @Component(PreparationSchemaRecus.BEAN)
+@DependsOn(ReinitialisationBase.BEAN)
 @Slf4j
 public class PreparationSchemaRecus {
 
@@ -109,6 +111,28 @@ public class PreparationSchemaRecus {
 
         validationDocumentsDejaPayes("factures");
         validationDocumentsDejaPayes("notes_de_prix");
+
+        colonnesHistoriquesFacultatives("fiscal_configuration", List.of("id", "tva_rate", "timbre_fiscal_rate"));
+    }
+
+    /**
+     * Rend facultatives les colonnes historiques d'une table que l'entité ne mappe plus
+     * (ex. fiscal_configuration.timbre_fiscal, ancien montant fixe) : Hibernate ne les supprime pas
+     * et leur contrainte NOT NULL ferait échouer toute insertion.
+     */
+    private void colonnesHistoriquesFacultatives(String table, List<String> colonnesMappees) {
+        String liste = colonnesMappees.stream().map(c -> "'" + c + "'").collect(Collectors.joining(", "));
+        executer("colonnes historiques facultatives de " + table, """
+                DO $$
+                DECLARE c record;
+                BEGIN
+                    FOR c IN SELECT column_name FROM information_schema.columns
+                             WHERE table_schema = current_schema() AND table_name = '%1$s'
+                               AND is_nullable = 'NO' AND column_name NOT IN (%2$s) LOOP
+                        EXECUTE format('ALTER TABLE %%I ALTER COLUMN %%I DROP NOT NULL', '%1$s', c.column_name);
+                    END LOOP;
+                END $$
+                """.formatted(table, liste));
     }
 
     /**

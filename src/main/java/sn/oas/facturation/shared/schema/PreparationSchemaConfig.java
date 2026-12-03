@@ -10,6 +10,6 @@ public class PreparationSchemaConfig {
 
     @Bean
     public static EntityManagerFactoryDependsOnPostProcessor preparationSchemaAvantJpa() {
-        return new EntityManagerFactoryDependsOnPostProcessor(PreparationSchemaRecus.BEAN);
+        return new EntityManagerFactoryDependsOnPostProcessor(ReinitialisationBase.BEAN, PreparationSchemaRecus.BEAN);
     }
 }

@@ -7,6 +7,10 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:${SPRING_ACTIVE_PROFILE:dev}}
 app:
+  database:
+    # Bases distantes uniquement : supprime toutes les tables sauf garages/agents (et leurs users), puis Hibernate les recrée.
+    # Exécuté une seule fois par base et par identifiant ; changer l'identifiant pour relancer, le vider pour désactiver.
+    reinitialisation: ${APP_DATABASE_REINITIALISATION:2026-12-03-distant}
   cookie:
     secure: ${COOKIE_SECURE:false}
     same-site: ${COOKIE_SAME_SITE:Lax}
