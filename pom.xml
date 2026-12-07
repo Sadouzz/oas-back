@@ -48,6 +48,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<!-- Lecture / écriture des fichiers Excel (.xlsx) pour les imports et leurs modèles. -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.4.1</version>
+		</dependency>
 		<!-- Compatibilité avec le code existant fondé sur les annotations et ObjectMapper Jackson 2. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

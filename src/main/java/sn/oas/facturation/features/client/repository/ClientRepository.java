@@ -18,6 +18,11 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
     @Query("SELECT c FROM Client c WHERE c.id = :id")
     java.util.Optional<Client> findByIdForUpdate(@Param("id") Long id);
 
+    // Recherche du propriétaire d'un véhicule lors des imports Excel
+    java.util.Optional<Client> findFirstByPhone(String phone);
+    java.util.Optional<Client> findFirstByEmailIgnoreCase(String email);
+    java.util.Optional<Client> findFirstByMatriculeIgnoreCase(String matricule);
+
     boolean existsByNumeroEntrepriseIgnoreCaseAndIdNot(String numeroEntreprise, Long id);
     @Query("SELECT c FROM Client c WHERE " +
             "LOWER(c.firstName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
