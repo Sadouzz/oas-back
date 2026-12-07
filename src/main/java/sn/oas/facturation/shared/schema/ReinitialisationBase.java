@@ -36,6 +36,7 @@ public class ReinitialisationBase {
             List.of("agents", "users", "garages", "schema_maintenance_runs");
 
     public ReinitialisationBase(DataSource dataSource, Environment environment) {
+        /* Réinitialisation automatique désactivée
         String identifiant = environment.getProperty(PROPRIETE, "").trim();
         if (identifiant.isEmpty() || !estPostgresDistante(dataSource)) {
             return;
@@ -43,6 +44,7 @@ public class ReinitialisationBase {
         // Une seule transaction : en cas d'échec, la base reste intacte.
         new TransactionTemplate(new DataSourceTransactionManager(dataSource)).executeWithoutResult(
                 status -> reinitialiser(new JdbcTemplate(dataSource), "reinitialisation_" + identifiant));
+        */
     }
 
     private void reinitialiser(JdbcTemplate jdbc, String marqueur) {

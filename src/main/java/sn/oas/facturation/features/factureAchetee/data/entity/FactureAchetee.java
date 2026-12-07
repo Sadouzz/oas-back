@@ -48,7 +48,7 @@ public class FactureAchetee implements TenantAware {
     @JoinColumn(name = "garage_id")
     private Garage garage;
 
-    @Column(name = "numero_facture", nullable = false)
+    @Column(name = "numero_facture")
     private String numeroFacture;
 
     @Column(name = "date_facture", nullable = false)
@@ -56,6 +56,19 @@ public class FactureAchetee implements TenantAware {
 
     @Column(name = "montant_tva", nullable = false, precision = 15, scale = 2)
     private BigDecimal montantTva;
+
+    /** PDF de la facture fournisseur, facultatif, stocké sur Cloudinary (ressource "raw"). */
+    @Column(name = "pdf_nom")
+    private String pdfNom;
+
+    @Column(name = "pdf_url", length = 1024)
+    private String pdfUrl;
+
+    @Column(name = "pdf_public_id")
+    private String pdfPublicId;
+
+    @Column(name = "pdf_taille")
+    private Long pdfTaille;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "agent_id")

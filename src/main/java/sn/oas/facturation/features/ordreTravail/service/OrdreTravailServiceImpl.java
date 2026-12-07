@@ -843,6 +843,18 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
             bs = bsList.get(0);
         }
 
+        // Bons complets (bon principal en premier) pour éviter un second appel côté front
+        List<sn.oas.facturation.features.bonDeSortie.dto.BonDeSortieListResponse> bonsComplets = new ArrayList<>();
+        if (bs != null) {
+            bonsComplets.add(sn.oas.facturation.features.bonDeSortie.dto.BonDeSortieListResponse.from(bs));
+        }
+        for (BonDeSortie autre : bsList) {
+            if (bs == null || !autre.getId().equals(bs.getId())) {
+                bonsComplets.add(sn.oas.facturation.features.bonDeSortie.dto.BonDeSortieListResponse.from(autre));
+            }
+        }
+        dto.setBonsDeSortie(bonsComplets);
+
         // 1. Toujours charger les lignes du Proforma (pièces et MO) de manière séparée et immuable
         if (proforma != null) {
             dto.setProformaId(proforma.getId());

@@ -48,7 +48,7 @@ public class AvoirTvaAchetee implements TenantAware {
     @JoinColumn(name = "garage_id")
     private Garage garage;
 
-    @Column(name = "designation", nullable = false)
+    @Column(name = "designation")
     private String designation;
 
     @Column(name = "date_operation", nullable = false)

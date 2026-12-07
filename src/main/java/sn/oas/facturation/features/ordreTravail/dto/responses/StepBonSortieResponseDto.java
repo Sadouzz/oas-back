@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import sn.oas.facturation.features.bonDeSortie.dto.BonDeSortieListResponse;
 import sn.oas.facturation.features.ordreReparation.dto.responses.BonDeSortieSummaryDto;
 import sn.oas.facturation.features.proforma.dto.ProformaDetailsResponseDto.LignePieceResponseDto;
 import sn.oas.facturation.features.proforma.dto.ProformaDetailsResponseDto.LigneMainDoeuvreResponseDto;
@@ -18,6 +19,12 @@ public class StepBonSortieResponseDto extends BaseOtStepResponseDto {
     private String ordreReparationStatut;
     private Boolean hasBonDeSortie = false;
     private BonDeSortieSummaryDto bonDeSortie;
+
+    /**
+     * Bons de sortie complets liés à l'OT (même format que GET /api/bons-de-sortie/{id}),
+     * le bon principal en premier : l'étape n'a pas besoin de recharger le BS.
+     */
+    private List<BonDeSortieListResponse> bonsDeSortie = new ArrayList<>();
     private Integer quantiteTotalePieces = 0;
     private Double montantTotalBons = 0.0;
     private String proformaNumero;

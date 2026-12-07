@@ -15,6 +15,9 @@ public record FactureAcheteeResponse(
         BigDecimal montantTva,
         Long agentId,
         String agentNom,
+        boolean hasPdf,
+        String pdfNom,
+        Long pdfTaille,
         LocalDateTime createdAt
 ) {
     public static FactureAcheteeResponse from(FactureAchetee f) {
@@ -35,6 +38,9 @@ public record FactureAcheteeResponse(
                 .montantTva(f.getMontantTva())
                 .agentId(agentId)
                 .agentNom(agentNom)
+                .hasPdf(f.getPdfUrl() != null && !f.getPdfUrl().isBlank())
+                .pdfNom(f.getPdfNom())
+                .pdfTaille(f.getPdfTaille())
                 .createdAt(f.getCreatedAt())
                 .build();
     }

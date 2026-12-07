@@ -158,8 +158,8 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
 
         FicheAtelier saved = ficheAtelierRepository.save(fiche);
         ficheAtelierRepository.flush();
-        pdfRepository.save(new sn.oas.facturation.features.ficheAtelier.data.entity.FicheAtelierPdf(
-                saved.getId(), ficheAtelierPdfService.generer(saved.getId())));
+        // Le PDF figé de la fiche (avec signatures) est généré après la validation, hors du fil
+        // de la requête : voir FicheAtelierEnvoiService.apresCreation.
         if (rendezVous != null) {
             rendezVous.setFicheAtelier(saved);
             rendezVous.setStatut(RendezVousStatus.TERMINE);

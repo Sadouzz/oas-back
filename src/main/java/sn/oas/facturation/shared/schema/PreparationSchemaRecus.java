@@ -112,6 +112,24 @@ public class PreparationSchemaRecus {
         validationDocumentsDejaPayes("factures");
         validationDocumentsDejaPayes("notes_de_prix");
 
+        executer("désignation facultative des avoirs TVA achetée", """
+                DO $$
+                BEGIN
+                    IF to_regclass('avoirs_tva_achetee') IS NOT NULL THEN
+                        ALTER TABLE avoirs_tva_achetee ALTER COLUMN designation DROP NOT NULL;
+                    END IF;
+                END $$
+                """);
+
+        executer("numéro facultatif des factures achetées", """
+                DO $$
+                BEGIN
+                    IF to_regclass('factures_achetees') IS NOT NULL THEN
+                        ALTER TABLE factures_achetees ALTER COLUMN numero_facture DROP NOT NULL;
+                    END IF;
+                END $$
+                """);
+
         colonnesHistoriquesFacultatives("fiscal_configuration", List.of("id", "tva_rate", "timbre_fiscal_rate"));
     }
 

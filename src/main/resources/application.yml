@@ -4,6 +4,10 @@ spring:
   http:
     converters:
       preferred-json-mapper: jackson2
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:${SPRING_ACTIVE_PROFILE:dev}}
 app:
