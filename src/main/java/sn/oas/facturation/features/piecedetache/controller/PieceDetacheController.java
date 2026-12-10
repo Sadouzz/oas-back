@@ -1,5 +1,7 @@
 package sn.oas.facturation.features.piecedetache.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -112,7 +114,7 @@ public class PieceDetacheController {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.getById(id)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -127,7 +129,7 @@ public class PieceDetacheController {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.create(request)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -142,7 +144,7 @@ public class PieceDetacheController {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.update(id, request)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -158,9 +160,7 @@ public class PieceDetacheController {
             pieceDetacheService.delete(id);
             return ResponseEntity.ok(java.util.Map.of("message", "Pièce détachée supprimée avec succès !"));
         } catch (RuntimeException e) {
-            log.error("Erreur lors de la suppression de la pièce {}: {}", id, e.getMessage(), e);
-            return ResponseEntity.badRequest()
-                    .body(java.util.Map.of("message", e.getMessage() != null ? e.getMessage() : e.toString()));
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -175,7 +175,7 @@ public class PieceDetacheController {
         try {
             return ResponseEntity.ok(PieceDetacheListResponse.from(pieceDetacheService.restore(id)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 

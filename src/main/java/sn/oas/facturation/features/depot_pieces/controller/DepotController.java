@@ -19,7 +19,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/depots")
 @RequiredArgsConstructor
-@CrossOrigin("*")
 @Tag(name = "Dépôts de pièces", description = "API de gestion des dépôts de pièces détachées")
 public class DepotController {
 

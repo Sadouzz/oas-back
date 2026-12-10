@@ -33,6 +33,7 @@ import sn.oas.facturation.features.rendezvous.repository.RendezVousRepository;
 import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 import sn.oas.facturation.features.vehicule.repository.VehiculeRepository;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
 import sn.oas.facturation.shared.exception.BadRequestException;
 import sn.oas.facturation.shared.exception.ForbiddenException;
@@ -55,6 +56,7 @@ public class RendezVousServiceImpl implements RendezVousService {
     private final AgentNotificationService agentNotificationService;
     private final OrdreReparationService ordreReparationService;
     private final DocumentNumberGeneratorService documentNumberGeneratorService;
+    private final GarageContextResolver garageContextResolver;
     private final PolitiqueFinanciereClientService politiqueFinanciereClientService;
     private final DemandeDerogationPlafondRepository demandeDerogationRepository;
 
@@ -92,16 +94,7 @@ public class RendezVousServiceImpl implements RendezVousService {
         }
         validateNoExistingWorkflow(vehicule);
 
-        Garage garage = null;
-        if (request.garageId() != null) {
-            garage = garageRepository.findById(request.garageId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Garage non trouvé avec l'identifiant " + request.garageId()));
-        } else {
-            garage = documentNumberGeneratorService.getCurrentGarage();
-            if (garage == null) {
-                garage = garageRepository.findAll().stream().findFirst().orElse(null);
-            }
-        }
+        Garage garage = garageContextResolver.resolveStaffRequest(request.garageId());
 
         RendezVousStatus statut = request.statut() != null ? request.statut() : RendezVousStatus.CONFIRME;
         if (statut == RendezVousStatus.REFUSE || statut == RendezVousStatus.ANNULE || statut == RendezVousStatus.TERMINE) {
@@ -134,13 +127,10 @@ public class RendezVousServiceImpl implements RendezVousService {
         }
         validateNoExistingWorkflow(vehicule);
 
-        Garage garage = null;
-        if (request.garageId() != null) {
-            garage = garageRepository.findById(request.garageId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Garage non trouvé"));
-        } else {
+        if (request.garageId() == null) {
             throw new BadRequestException("Veuillez sélectionner un garage");
         }
+        Garage garage = garageContextResolver.resolveClientSelectedGarage(request.garageId());
 
         return createOrRequest(client, vehicule, garage, request, RendezVousStatus.EN_ATTENTE, "CLIENT", requestedBy);
     }

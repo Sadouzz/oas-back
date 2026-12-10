@@ -38,6 +38,9 @@ public class AuthController {
     @Value("${app.cookie.same-site:Lax}")
     private String cookieSameSite;
 
+    @Value("${app.jwt.refresh-expiration}")
+    private long refreshExpirationMs;
+
     @PostMapping("/signin")
     @Operation(summary = "Connexion avec jeton d'accès et cookie de renouvellement HttpOnly")
     public ResponseEntity<AuthResponse> signin(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
@@ -123,7 +126,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(secure)
                 .path("/")
-                .maxAge(7 * 24 * 60 * 60) // 7 jours
+                .maxAge(Math.max(0, refreshExpirationMs / 1000))
                 .sameSite(sameSite)
                 .build();
     }
@@ -143,6 +146,7 @@ public class AuthController {
     @PostMapping("/signout")
     @Operation(summary = "Déconnexion et suppression des cookies HttpOnly")
     public ResponseEntity<?> signout(HttpServletRequest request) {
+        authService.revokeRefreshToken(extractRefreshToken(request));
         ResponseCookie accessCookie = expiredCookie("accessToken", request);
         ResponseCookie legacyAccessCookie = expiredCookie("token", request);
         ResponseCookie refreshCookie = expiredCookie("refreshToken", request);

@@ -1,5 +1,7 @@
 package sn.oas.facturation.features.diagnostic.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +50,7 @@ public class DiagnosticController {
         try {
             return ResponseEntity.ok(diagnosticService.getById(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -71,11 +73,11 @@ public class DiagnosticController {
         try {
             return ResponseEntity.status(HttpStatus.CREATED).body(diagnosticService.create(request));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -86,7 +88,7 @@ public class DiagnosticController {
         try {
             return ResponseEntity.ok(diagnosticService.update(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -97,7 +99,7 @@ public class DiagnosticController {
         try {
             return ResponseEntity.ok(diagnosticService.updateStatut(id, statut));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -109,7 +111,7 @@ public class DiagnosticController {
             diagnosticService.delete(id);
             return ResponseEntity.ok(Map.of("message", "Diagnostic supprimé avec succès"));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -122,7 +124,7 @@ public class DiagnosticController {
         try {
             return ResponseEntity.ok(diagnosticService.saveFromStep(stepDto));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -133,7 +135,7 @@ public class DiagnosticController {
         try {
             return ResponseEntity.ok(diagnosticService.terminerDepuisEtape(stepDto));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -147,7 +149,7 @@ public class DiagnosticController {
             PieceJointeDiagnosticResponse pj = diagnosticService.addPieceJointe(id, request);
             return ResponseEntity.status(HttpStatus.CREATED).body(pj);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -159,7 +161,7 @@ public class DiagnosticController {
             diagnosticService.deletePieceJointe(pieceJointeId);
             return ResponseEntity.ok(Map.of("message", "Pièce jointe supprimée avec succès"));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -175,7 +177,7 @@ public class DiagnosticController {
             RemarqueDiagnosticResponse r = diagnosticService.addRemarque(id, contenu, technicienId);
             return ResponseEntity.status(HttpStatus.CREATED).body(r);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -187,7 +189,7 @@ public class DiagnosticController {
             diagnosticService.deleteRemarque(remarqueId);
             return ResponseEntity.ok(Map.of("message", "Remarque supprimée avec succès"));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 }

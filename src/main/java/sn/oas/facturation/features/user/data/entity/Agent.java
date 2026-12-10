@@ -9,6 +9,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import sn.oas.facturation.features.garage.data.entity.Garage;
 import sn.oas.facturation.features.user.data.enums.Role;
+import sn.oas.facturation.security.RoleAuthorities;
 
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.FilterDef;
@@ -70,6 +71,6 @@ public class Agent extends User{
         if (this.role == null) {
             return List.of();
         }
-        return List.of(new SimpleGrantedAuthority("ROLE_" + this.role.name()));
+        return List.of(new SimpleGrantedAuthority(RoleAuthorities.forRole(this.role.name())));
     }
 }

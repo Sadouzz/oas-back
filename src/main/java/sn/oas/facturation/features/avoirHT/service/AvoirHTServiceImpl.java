@@ -29,7 +29,6 @@ import sn.oas.facturation.features.facturation.dto.DocumentRetournableResponseDt
 import sn.oas.facturation.features.facturation.service.AvoirRetourSupport;
 import sn.oas.facturation.features.facture.data.enums.StatutPaiement;
 import sn.oas.facturation.features.garage.data.entity.Garage;
-import sn.oas.facturation.features.garage.repository.GarageRepository;
 import sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix;
 import sn.oas.facturation.features.noteDePrix.repository.NoteDePrixRepository;
 import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
@@ -43,6 +42,7 @@ import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 import sn.oas.facturation.shared.OrdreAffichageLignes;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.exception.BadRequestException;
 import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 
@@ -60,7 +60,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     private final AvoirHTRepository avoirHTRepository;
     private final NoteDePrixRepository noteDePrixRepository;
     private final UserRepository userRepository;
-    private final GarageRepository garageRepository;
+    private final GarageContextResolver garageContextResolver;
     private final DocumentNumberGeneratorService documentNumberGeneratorService;
     private final HtmlToPdfService htmlToPdfService;
     private final AvoirRetourSupport avoirRetourSupport;
@@ -74,26 +74,6 @@ public class AvoirHTServiceImpl implements AvoirHTService {
             return (user instanceof Agent agent) ? agent : null;
         }
         return null;
-    }
-
-    private Garage getGarageConnecte(Agent agent) {
-        if (agent != null && agent.getGarage() != null) {
-            return agent.getGarage();
-        }
-        var attributes = (org.springframework.web.context.request.ServletRequestAttributes)
-                org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-        if (attributes != null) {
-            String garageIdHeader = attributes.getRequest().getHeader("X-Garage-ID");
-            if (garageIdHeader != null && !garageIdHeader.isEmpty()) {
-                try {
-                    Garage g = garageRepository.findById(Long.parseLong(garageIdHeader)).orElse(null);
-                    if (g != null) return g;
-                } catch (Exception ignored) {}
-            }
-        }
-        Garage g = documentNumberGeneratorService.getCurrentGarage();
-        if (g != null) return g;
-        return garageRepository.findAll().stream().findFirst().orElse(null);
     }
 
     @Override
@@ -110,7 +90,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         }
 
         Agent agent = getAgentConnecte();
-        Garage garage = note.getGarage() != null ? note.getGarage() : getGarageConnecte(agent);
+        Garage garage = note.getGarage() != null ? note.getGarage() : garageContextResolver.resolveCurrentGarage();
         Client client = avoirRetourSupport.resolveClient(note);
         Vehicule vehicule = avoirRetourSupport.resolveVehicule(note);
         Double kilometrage = request.getKilometrage() != null

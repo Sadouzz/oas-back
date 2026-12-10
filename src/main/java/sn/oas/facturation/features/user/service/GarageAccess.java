@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import sn.oas.facturation.features.user.data.entity.Agent;
 import sn.oas.facturation.features.user.data.enums.GaragePermission;
 import sn.oas.facturation.features.user.data.enums.Role;
+import sn.oas.facturation.security.RoleAuthorities;
 import sn.oas.facturation.shared.exception.BadRequestException;
 import sn.oas.facturation.shared.tenant.TenantAware;
 
@@ -34,9 +35,8 @@ public class GarageAccess {
             }
             return agent.hasPermission(requested);
         }
-        return auth.getAuthorities().stream().anyMatch(authority ->
-                requested.defaultRoles().stream().anyMatch(role ->
-                        authority.getAuthority().equals("ROLE_" + role.name())));
+        return RoleAuthorities.hasAnyRole(auth,
+                requested.defaultRoles().stream().map(Role::name).toList());
     }
 
     public static <T extends TenantAware> T inCurrentGarage(T record) {

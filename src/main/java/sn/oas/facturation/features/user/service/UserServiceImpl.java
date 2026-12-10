@@ -25,6 +25,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import sn.oas.facturation.shared.exception.BadRequestException;
 import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 import sn.oas.facturation.shared.exception.UnauthorizedException;
+import sn.oas.facturation.security.RoleAuthorities;
+import sn.oas.facturation.shared.validation.PasswordPolicy;
 
 import java.util.List;
 import java.util.Optional;
@@ -52,8 +54,7 @@ public class UserServiceImpl implements UserService{
 
     private Long masterGarageId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getAuthorities().stream().noneMatch(
-                authority -> List.of("ROLE_MASTER", "MASTER").contains(authority.getAuthority()))) {
+        if (!RoleAuthorities.hasRole(auth, "MASTER")) {
             return null;
         }
         if (getCurrentUser() instanceof Agent master && master.getGarage() != null) {
@@ -233,10 +234,12 @@ public class UserServiceImpl implements UserService{
         if (oldPassword == null || !passwordEncoder.matches(oldPassword, user.getPassword())) {
             throw new BadRequestException("Ancien mot de passe incorrect");
         }
-        if (newPassword == null || newPassword.trim().length() < 6) {
-            throw new BadRequestException("Le nouveau mot de passe doit comporter au moins 6 caractères");
+        try {
+            PasswordPolicy.validate(newPassword);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage());
         }
-        user.setPassword(passwordEncoder.encode(newPassword.trim()));
+        user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
     }
 

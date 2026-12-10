@@ -6,14 +6,23 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-import org.springframework.data.repository.query.Param;
 
 import sn.oas.facturation.features.client.data.entity.Client;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
 public interface ClientRepository extends JpaRepository<Client, Long> {
+    interface VehicleCountProjection {
+        Long getClientId();
+        Long getVehicleCount();
+    }
+
+    @Query("select c.id as clientId, count(v.id) as vehicleCount from Client c " +
+            "left join c.vehicules v where c.id in :clientIds group by c.id")
+    List<VehicleCountProjection> countVehiculesByClientIds(@Param("clientIds") Collection<Long> clientIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Client c WHERE c.id = :id")
     java.util.Optional<Client> findByIdForUpdate(@Param("id") Long id);

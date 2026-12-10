@@ -1,10 +1,13 @@
 package sn.oas.facturation.features.fournisseur.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.fournisseur.data.entity.Fournisseur;
@@ -21,7 +24,7 @@ public class FournisseurController {
     private final FournisseurService fournisseurService;
 
     @GetMapping
-    @PreAuthorize("!hasAnyRole('SUPER_AGENT','MASTER','AGENT','CHEF_ATELIER','AGENT_MAGASIN') or @garageAccess.allowed('SUPPLIER_READ')")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_READ')")
     @Operation(summary = "Lister tous les fournisseurs ou rechercher par mot-clé")
     public ResponseEntity<Page<FournisseurListResponse>> getFournisseurs(
             @RequestParam(required = false) String keyword,
@@ -34,14 +37,10 @@ public class FournisseurController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("!hasAnyRole('SUPER_AGENT','MASTER','AGENT','CHEF_ATELIER','AGENT_MAGASIN') or @garageAccess.allowed('SUPPLIER_READ')")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_READ')")
     @Operation(summary = "Récupérer un fournisseur par son ID")
     public ResponseEntity<?> getFournisseurById(@PathVariable Long id){
-        try {
-            return ResponseEntity.ok(fournisseurService.getFournisseurById(id));
-        } catch (RuntimeException e) {
-            throw new RuntimeException(e);
-        }
+        return ResponseEntity.ok(fournisseurService.getFournisseurById(id));
     }
 
     @PostMapping({"", "/create"})
@@ -51,8 +50,10 @@ public class FournisseurController {
         try {
             Fournisseur fournisseur = fournisseurService.createFournisseur(request);
             return ResponseEntity.ok(fournisseur);
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -63,8 +64,10 @@ public class FournisseurController {
         try {
             Fournisseur fournisseur = fournisseurService.updateFournisseur(id,request);
             return ResponseEntity.ok(fournisseur);
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -75,8 +78,10 @@ public class FournisseurController {
         try {
             fournisseurService.deleteFournisseur(id);
             return ResponseEntity.ok("Fournisseur supprimé avec succes");
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -87,8 +92,10 @@ public class FournisseurController {
         try {
             fournisseurService.archiveFournisseur(id);
             return ResponseEntity.ok("Fournisseur archivé avec succes");
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -99,8 +106,10 @@ public class FournisseurController {
         try {
             fournisseurService.unarchiveFournisseur(id);
             return ResponseEntity.ok("Fournisseur désararchivé avec succes");
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 }

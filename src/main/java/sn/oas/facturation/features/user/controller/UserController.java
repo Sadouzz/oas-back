@@ -1,5 +1,7 @@
 package sn.oas.facturation.features.user.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -128,7 +130,7 @@ public class UserController {
         } catch (AccessDeniedException e) {
             throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -143,7 +145,7 @@ public class UserController {
         } catch (AccessDeniedException e) {
             throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -157,7 +159,7 @@ public class UserController {
         } catch (AccessDeniedException e) {
             throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -171,7 +173,7 @@ public class UserController {
         } catch (AccessDeniedException e) {
             throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -185,7 +187,7 @@ public class UserController {
         } catch (AccessDeniedException e) {
             throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -199,7 +201,7 @@ public class UserController {
         } catch (AccessDeniedException e) {
             throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -213,7 +215,7 @@ public class UserController {
         } catch (AccessDeniedException e) {
             throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 

@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class AuthControllerCookieTest {
@@ -41,6 +42,7 @@ class AuthControllerCookieTest {
     void setUp() {
         ReflectionTestUtils.setField(authController, "cookieSecure", false);
         ReflectionTestUtils.setField(authController, "cookieSameSite", "Lax");
+        ReflectionTestUtils.setField(authController, "refreshExpirationMs", 604_800_000L);
     }
 
     @Test
@@ -98,8 +100,12 @@ class AuthControllerCookieTest {
     void signoutCrossSiteMatchesSameSiteNoneAndSecure() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Origin", "https://oas-front.vercel.app");
+        jakarta.servlet.http.Cookie incomingRefreshCookie = new jakarta.servlet.http.Cookie("refreshToken", "session-token");
+        request.setCookies(incomingRefreshCookie);
 
         ResponseEntity<?> response = authController.signout(request);
+
+        verify(authService).revokeRefreshToken("session-token");
 
         List<String> setCookies = response.getHeaders().get(HttpHeaders.SET_COOKIE);
         assertNotNull(setCookies);

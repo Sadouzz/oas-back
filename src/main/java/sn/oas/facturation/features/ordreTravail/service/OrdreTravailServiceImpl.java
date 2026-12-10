@@ -1541,20 +1541,17 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
         OrdreTravail ot = getEntityById(ordreTravailId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ordre de travail non trouvé avec l'id : " + ordreTravailId));
 
-        if (file == null || file.isEmpty()) {
-            throw new BadRequestException("Le fichier à uploader est obligatoire");
-        }
+        DocumentUploadValidator.ValidatedFile validatedFile = DocumentUploadValidator.validate(file, type);
 
         try {
-            String originalFilename = file.getOriginalFilename();
-            TypeDocumentOt resolvedType = type != null ? type : detectTypeFromUrlOrName(originalFilename, originalFilename);
-
+            String originalFilename = validatedFile.filename();
+            TypeDocumentOt resolvedType = validatedFile.type();
             String folder = "oas/ordres-travail/reparation";
             Map<String, Object> uploadParams = new HashMap<>();
             uploadParams.put("folder", folder);
-            uploadParams.put("resource_type", "auto");
+            uploadParams.put("resource_type", resolvedType == TypeDocumentOt.PHOTO ? "image" : "raw");
 
-            Map<?, ?> uploadResult = cloudinary.uploader().upload(file.getBytes(), uploadParams);
+            Map<?, ?> uploadResult = cloudinary.uploader().upload(validatedFile.content(), uploadParams);
             String secureUrl = (String) uploadResult.get("secure_url");
             String publicId = (String) uploadResult.get("public_id");
 
@@ -1563,7 +1560,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
                     .nomFichier(originalFilename)
                     .url(secureUrl)
                     .type(resolvedType)
-                    .taille(file.getSize())
+                    .taille((long) validatedFile.content().length)
                     .remarque(remarque)
                     .publicId(publicId)
                     .etape(4)
@@ -1572,8 +1569,8 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
             DocumentOrdreTravail saved = documentOrdreTravailRepository.save(doc);
             return DocumentOrdreTravailResponseDto.from(saved);
         } catch (Exception e) {
-            log.error("Erreur lors de l'upload du document pour l'OT {}: {}", ordreTravailId, e.getMessage(), e);
-            throw new RuntimeException("Échec de l'upload du document : " + e.getMessage(), e);
+            log.error("Erreur lors de l'upload du document pour l'OT {}", ordreTravailId, e);
+            throw new RuntimeException("Échec de l'upload du document.", e);
         }
     }
 
@@ -1606,7 +1603,8 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
 
         if (doc.getPublicId() != null && !doc.getPublicId().isBlank()) {
             try {
-                cloudinary.uploader().destroy(doc.getPublicId(), com.cloudinary.utils.ObjectUtils.emptyMap());
+                String resourceType = doc.getType() == TypeDocumentOt.PHOTO ? "image" : "raw";
+                cloudinary.uploader().destroy(doc.getPublicId(), com.cloudinary.utils.ObjectUtils.asMap("resource_type", resourceType));
             } catch (Exception e) {
                 log.warn("Impossible de supprimer le fichier Cloudinary publicId {}: {}", doc.getPublicId(), e.getMessage());
             }

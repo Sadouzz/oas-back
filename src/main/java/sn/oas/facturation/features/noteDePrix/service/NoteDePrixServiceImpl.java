@@ -34,7 +34,7 @@ import sn.oas.facturation.features.ordreReparation.repository.OrdreReparationRep
 import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 import sn.oas.facturation.features.vehicule.repository.VehiculeRepository;
 import sn.oas.facturation.features.garage.data.entity.Garage;
-import sn.oas.facturation.features.garage.repository.GarageRepository;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
 import sn.oas.facturation.features.piecedetache.repository.PieceMouvementRepository;
@@ -67,7 +67,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     private final UserRepository userRepository;
     private final DocumentNumberGeneratorService documentNumberGeneratorService;
     private final PieceMouvementRepository pieceMouvementRepository;
-    private final GarageRepository garageRepository;
+    private final GarageContextResolver garageContextResolver;
     private final PaiementNoteDePrixRepository paiementNoteDePrixRepository;
     private final PortefeuilleClientService portefeuilleClientService;
 
@@ -80,26 +80,6 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
             return (user instanceof Agent) ? (Agent) user : null;
         }
         return null;
-    }
-
-    private Garage getGarageConnecte(Agent agent) {
-        if (agent != null && agent.getGarage() != null) {
-            return agent.getGarage();
-        }
-        org.springframework.web.context.request.ServletRequestAttributes attributes = 
-                (org.springframework.web.context.request.ServletRequestAttributes) org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-        if (attributes != null) {
-            String garageIdHeader = attributes.getRequest().getHeader("X-Garage-ID");
-            if (garageIdHeader != null && !garageIdHeader.isEmpty()) {
-                try {
-                    Garage g = garageRepository.findById(Long.parseLong(garageIdHeader)).orElse(null);
-                    if (g != null) return g;
-                } catch (Exception ignored) {}
-            }
-        }
-        Garage g = documentNumberGeneratorService.getCurrentGarage();
-        if (g != null) return g;
-        return garageRepository.findAll().stream().findFirst().orElse(null);
     }
 
     private String normaliserModePaiementNote(String modePaiement) {
@@ -119,7 +99,8 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
         }
 
         Agent agentConnecte = getAgentConnecte();
-        Garage garage = (fiche != null && fiche.getGarage() != null) ? fiche.getGarage() : getGarageConnecte(agentConnecte);
+        Garage garage = (fiche != null && fiche.getGarage() != null)
+                ? fiche.getGarage() : garageContextResolver.resolveCurrentGarage();
 
         NoteDePrix note = NoteDePrix.builder()
                 .numero(documentNumberGeneratorService.generateNextNumber(garage, DocumentType.NP))
@@ -462,7 +443,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
         if (garage == null && note.getOrdreReparation() != null) {
             garage = note.getOrdreReparation().getGarage();
         }
-        if (garage == null) garage = getGarageConnecte(agent);
+        if (garage == null) garage = garageContextResolver.resolveCurrentGarage();
         if (garage == null) {
             throw new BadRequestException("Impossible d'enregistrer le paiement : aucun garage n'est associé à cette note de prix.");
         }

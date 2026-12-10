@@ -1,11 +1,15 @@
 spring:
   application:
     name: facturation 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
   http:
     converters:
       preferred-json-mapper: jackson2
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:${SPRING_ACTIVE_PROFILE:dev}}
+    active: ${SPRING_PROFILES_ACTIVE:${SPRING_ACTIVE_PROFILE:prod}}
 app:
   cookie:
     secure: ${COOKIE_SECURE:false}
@@ -16,6 +20,10 @@ app:
     subject: ${OAS_PUSH_VAPID_SUBJECT:mailto:admin@orientautoservice.sn}
   security:
     agent-signature-encryption-key: ${AGENT_SIGNATURE_ENCRYPTION_KEY:}
+    login:
+      attempt-window: ${LOGIN_ATTEMPT_WINDOW:PT15M}
+      max-attempts-per-ip: ${LOGIN_MAX_ATTEMPTS_PER_IP:30}
+      max-failures-per-account: ${LOGIN_MAX_FAILURES_PER_ACCOUNT:10}
 server:
   forward-headers-strategy: framework
 management:

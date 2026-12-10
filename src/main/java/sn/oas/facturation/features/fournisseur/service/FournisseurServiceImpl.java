@@ -2,10 +2,10 @@ package sn.oas.facturation.features.fournisseur.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.fournisseur.data.entity.Fournisseur;
 import sn.oas.facturation.features.fournisseur.dto.FournisseurRequest;
 import sn.oas.facturation.features.fournisseur.repository.FournisseurRepository;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,6 +18,7 @@ import java.util.List;
 public class FournisseurServiceImpl implements FournisseurService{
     private final FournisseurRepository fournisseurRepository;
     private final sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService documentNumberGeneratorService;
+    private final GarageContextResolver garageContextResolver;
 
     @Override
     public Fournisseur createFournisseur(FournisseurRequest request) {
@@ -49,13 +50,13 @@ public class FournisseurServiceImpl implements FournisseurService{
 
     @Override
     public Fournisseur getFournisseurById(Long id) {
-        return fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
+        return fournisseurRepository.findById(id).map(this::requireCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
     }
 
     @Override
     public Fournisseur updateFournisseur(Long id, FournisseurRequest request) {
-        Fournisseur fournisseur = fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
+        Fournisseur fournisseur = fournisseurRepository.findById(id).map(this::requireCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
         if (fournisseur.isArchived()) {
             throw new RuntimeException("Impossible de modifier un fournisseur archivé");
@@ -68,7 +69,7 @@ public class FournisseurServiceImpl implements FournisseurService{
 
     @Override
     public void archiveFournisseur(Long id) {
-        Fournisseur fournisseur = fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
+        Fournisseur fournisseur = fournisseurRepository.findById(id).map(this::requireCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
         if (fournisseur.isArchived()) {
             throw new RuntimeException("Fournisseur déjà archivé");
@@ -79,7 +80,7 @@ public class FournisseurServiceImpl implements FournisseurService{
 
     @Override
     public void unarchiveFournisseur(Long id) {
-        Fournisseur fournisseur = fournisseurRepository.findById(id).map(GarageAccess::inCurrentGarage)
+        Fournisseur fournisseur = fournisseurRepository.findById(id).map(this::requireCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
         if (!fournisseur.isArchived()) {
             throw new RuntimeException("Fournisseur déjà actif");
@@ -90,10 +91,10 @@ public class FournisseurServiceImpl implements FournisseurService{
 
     @Override
     public void deleteFournisseur(Long id) {
-        if (!fournisseurRepository.existsById(id)) {
-            throw new RuntimeException("Fournisseur non trouvé");
-        }
-        fournisseurRepository.deleteById(id);
+        Fournisseur fournisseur = fournisseurRepository.findById(id)
+                .map(this::requireCurrentGarage)
+                .orElseThrow(() -> new RuntimeException("Fournisseur non trouvé"));
+        fournisseurRepository.delete(fournisseur);
     }
 
     @Override
@@ -105,5 +106,10 @@ public class FournisseurServiceImpl implements FournisseurService{
     public Page<Fournisseur> searchFournisseur(String keyword, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
         return fournisseurRepository.searchFournisseurs(keyword, pageable);
+    }
+
+    private Fournisseur requireCurrentGarage(Fournisseur fournisseur) {
+        garageContextResolver.assertGarageInCurrentContext(fournisseur.getGarage());
+        return fournisseur;
     }
 }

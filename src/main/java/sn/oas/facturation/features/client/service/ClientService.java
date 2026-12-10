@@ -8,6 +8,8 @@ import sn.oas.facturation.features.client.dto.ClientUpdateRequest;
 
 import org.springframework.data.domain.Page;
 import java.util.List;
+import java.util.Collection;
+import java.util.Map;
 
 public interface ClientService {
     Page<Client> getAllClients(int page, int size);
@@ -24,6 +26,7 @@ public interface ClientService {
     Page<Client> getArchivedClients(int page, int size);
     List<Client> getRecentClients();
     Client getClientConnecte();
+    Map<Long, Integer> getVehicleCounts(Collection<Long> clientIds);
 
     void updateClientFideleConfig(Long id, ClientFideleRequest request);
     Client configurerRemise(Long id, Integer montantRemise);

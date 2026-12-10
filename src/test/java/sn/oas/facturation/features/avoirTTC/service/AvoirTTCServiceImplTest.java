@@ -34,6 +34,7 @@ import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.exception.BadRequestException;
 
 import java.math.BigDecimal;
@@ -58,6 +59,7 @@ class AvoirTTCServiceImplTest {
     @Mock PieceDetacheRepository pieceDetacheRepository;
     @Mock PieceMouvementRepository pieceMouvementRepository;
     @Mock DocumentNumberGeneratorService documentNumberGeneratorService;
+    @Mock GarageContextResolver garageContextResolver;
     @Mock HtmlToPdfService htmlToPdfService;
     @Mock FiscalConfigurationService fiscalConfigurationService;
 
@@ -75,7 +77,7 @@ class AvoirTTCServiceImplTest {
                 avoirTTCRepository,
                 factureRepository,
                 userRepository,
-                garageRepository,
+                garageContextResolver,
                 documentNumberGeneratorService,
                 htmlToPdfService,
                 fiscalConfigurationService,

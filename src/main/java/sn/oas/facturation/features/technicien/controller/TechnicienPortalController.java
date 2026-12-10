@@ -1,5 +1,7 @@
 package sn.oas.facturation.features.technicien.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import sn.oas.facturation.features.ordreReparation.dto.OrdreReparationTechnicien
 import sn.oas.facturation.features.ordreReparation.service.OrdreReparationService;
 import sn.oas.facturation.shared.dto.PageResponse;
 import sn.oas.facturation.features.technicien.data.entity.Technicien;
+import sn.oas.facturation.features.technicien.dto.TechnicienListResponse;
 import sn.oas.facturation.features.technicien.dto.PannesRequest;
 import sn.oas.facturation.features.technicien.dto.TechnicienLigneMainDoeuvreRequest;
 import sn.oas.facturation.features.technicien.dto.TechnicienLignePieceRequest;
@@ -47,8 +50,8 @@ public class TechnicienPortalController {
 
     @GetMapping("/me")
     @Operation(summary = "Récupérer le profil du technicien connecté")
-    public ResponseEntity<Technicien> getProfile() {
-        return ResponseEntity.ok(technicienService.getTechnicienConnecte());
+    public ResponseEntity<TechnicienListResponse> getProfile() {
+        return ResponseEntity.ok(TechnicienListResponse.from(technicienService.getTechnicienConnecte()));
     }
 
     @GetMapping("/dashboard")
@@ -58,7 +61,7 @@ public class TechnicienPortalController {
             Technicien technicien = technicienService.getTechnicienConnecte();
             return ResponseEntity.ok(technicienPortalService.getDashboardMetrics(technicien));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -83,9 +86,9 @@ public class TechnicienPortalController {
             Technicien technicien = technicienService.getTechnicienConnecte();
             return ResponseEntity.ok(technicienPortalService.getMonOrdreReparation(technicien, id));
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -106,9 +109,9 @@ public class TechnicienPortalController {
             Technicien technicien = technicienService.getTechnicienConnecte();
             return ResponseEntity.ok(technicienPortalService.getPiecesJointesDiagnostic(technicien, id, type));
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -120,9 +123,9 @@ public class TechnicienPortalController {
             PieceJointeDiagnosticResponse piece = technicienPortalService.addPieceJointeDiagnostic(technicien, id, request);
             return ResponseEntity.ok(piece);
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -134,9 +137,9 @@ public class TechnicienPortalController {
             technicienPortalService.deletePieceJointeDiagnostic(technicien, id, pieceJointeId);
             return ResponseEntity.ok().build();
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -149,9 +152,9 @@ public class TechnicienPortalController {
             Technicien technicien = technicienService.getTechnicienConnecte();
             return ResponseEntity.ok(technicienPortalService.updatePannesDetectees(technicien, id, request));
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -165,9 +168,9 @@ public class TechnicienPortalController {
             technicienPortalService.proposerPiece(technicien, id, request);
             return ResponseEntity.ok().build();
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -179,9 +182,9 @@ public class TechnicienPortalController {
             technicienPortalService.supprimerPiece(technicien, id, pieceLigneId);
             return ResponseEntity.ok().build();
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -193,9 +196,9 @@ public class TechnicienPortalController {
             technicienPortalService.proposerMainDoeuvre(technicien, id, request);
             return ResponseEntity.ok().build();
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -207,9 +210,9 @@ public class TechnicienPortalController {
             technicienPortalService.supprimerMainDoeuvre(technicien, id, moLigneId);
             return ResponseEntity.ok().build();
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -224,9 +227,9 @@ public class TechnicienPortalController {
             technicienPortalService.getMonOrdreReparation(technicien, id);
             return ResponseEntity.ok(ordreReparationService.getRemarquesDiagnostic(id));
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -249,9 +252,9 @@ public class TechnicienPortalController {
             }
             return ResponseEntity.ok(ordreReparationService.addRemarqueDiagnostic(id, technicien, contenu));
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -264,9 +267,9 @@ public class TechnicienPortalController {
             ordreReparationService.deleteRemarqueDiagnostic(id, remarqueId);
             return ResponseEntity.ok().build();
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 }

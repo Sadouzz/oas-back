@@ -5,5 +5,7 @@ public record MediaSignatureResponse(
         long timestamp,
         String apiKey,
         String cloudName,
-        String folder
+        String folder,
+        String allowedFormats,
+        long maxFileSizeBytes
 ) {}

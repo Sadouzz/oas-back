@@ -1,5 +1,7 @@
 package sn.oas.facturation.features.technicien.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -60,9 +62,9 @@ public class TechnicienController {
         try {
             Technicien technicien = technicienService.getTechnicienById(id)
                     .orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
-            return ResponseEntity.ok(technicien);
+            return ResponseEntity.ok(TechnicienListResponse.from(technicien));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -74,7 +76,7 @@ public class TechnicienController {
             technicienService.createTechnicien(request);
             return ResponseEntity.ok(Map.of("message", "Compte technicien créé avec succès !"));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -84,9 +86,9 @@ public class TechnicienController {
     public ResponseEntity<?> updateTechnicien(@PathVariable Long id, @RequestBody @Valid TechnicienRequest request) {
         try {
             Technicien technicien = technicienService.updateTechnicien(id, request);
-            return ResponseEntity.ok(technicien);
+            return ResponseEntity.ok(TechnicienListResponse.from(technicien));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -98,7 +100,7 @@ public class TechnicienController {
             technicienService.deleteTechnicien(id);
             return ResponseEntity.ok(Map.of("message", "Technicien supprimé avec succès !"));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 }

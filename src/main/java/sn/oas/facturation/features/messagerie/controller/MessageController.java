@@ -56,7 +56,7 @@ public class MessageController {
 
     // --- Client ---
     @GetMapping({"", "/me"})
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Récupérer la discussion du client connecté")
     public ResponseEntity<List<MessageResponse>> getMyMessages() {
         Client client = clientService.getClientConnecte();
@@ -64,7 +64,7 @@ public class MessageController {
     }
 
     @PostMapping({"", "/me"})
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Envoyer un message de la part du client connecté")
     public ResponseEntity<MessageResponse> sendMyMessage(@Valid @RequestBody MessageRequest request) {
         Client client = clientService.getClientConnecte();

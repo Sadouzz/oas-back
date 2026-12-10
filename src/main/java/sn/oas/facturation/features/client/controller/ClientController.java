@@ -1,5 +1,7 @@
 package sn.oas.facturation.features.client.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,11 +27,17 @@ import sn.oas.facturation.features.client.dto.PortefeuilleClientResponse;
 import sn.oas.facturation.features.client.dto.RemiseClientRequest;
 import sn.oas.facturation.features.auth.service.AuthService;
 import sn.oas.facturation.features.client.service.PortefeuilleClientService;
+import sn.oas.facturation.security.RoleAuthorities;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.data.domain.Page;
+
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/clients")
 @RequiredArgsConstructor
-@org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_MASTER','MASTER','ROLE_SUPER_AGENT','SUPER_AGENT','ROLE_AGENT','AGENT','ROLE_CHEF_ATELIER','CHEF_ATELIER','ROLE_AGENT_MAGASIN','AGENT_MAGASIN')")
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('MASTER','SUPER_AGENT','AGENT','CHEF_ATELIER','AGENT_MAGASIN')")
 @Tag(name = "Clients", description = "API pour la gestion des clients")
 public class ClientController {
 
@@ -46,9 +54,9 @@ public class ClientController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         if (keyword != null && !keyword.trim().isEmpty()) {
-            return ResponseEntity.ok(clientService.searchClients(keyword.trim(), page, size).map(ClientListResponse::from));
+            return ResponseEntity.ok(toResponsePage(clientService.searchClients(keyword.trim(), page, size)));
         }
-        return ResponseEntity.ok(clientService.getAllClients(page, size).map(ClientListResponse::from));
+        return ResponseEntity.ok(toResponsePage(clientService.getAllClients(page, size)));
     }
 
     @GetMapping("/archived")
@@ -57,21 +65,21 @@ public class ClientController {
     public ResponseEntity<?> listArchivedClients(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(clientService.getArchivedClients(page, size).map(ClientListResponse::from));
+        return ResponseEntity.ok(toResponsePage(clientService.getArchivedClients(page, size)));
     }
 
     @GetMapping("/me")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_CLIENT','CLIENT')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Récupérer le profil du client connecté")
     public ResponseEntity<ClientListResponse> getProfile() {
-        return ResponseEntity.ok(ClientListResponse.from(clientService.getClientConnecte()));
+        return ResponseEntity.ok(toResponse(clientService.getClientConnecte()));
     }
 
     @GetMapping("/recent")
     @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_READ')")
     @Operation(summary = "Récupérer les clients récents")
     public ResponseEntity<?> getRecentClients() {
-        return ResponseEntity.ok(clientService.getRecentClients().stream().map(ClientListResponse::from).toList());
+        return ResponseEntity.ok(toResponseList(clientService.getRecentClients()));
     }
 
     @GetMapping("/{id}")
@@ -79,9 +87,9 @@ public class ClientController {
     @Operation(summary = "Récupérer un client par son ID")
     public ResponseEntity<?> getClientById(@PathVariable Long id) {
         try {
-            return ResponseEntity.ok(ClientListResponse.from(clientService.getClientById(id)));
+            return ResponseEntity.ok(toResponse(clientService.getClientById(id)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -94,12 +102,11 @@ public class ClientController {
     }
 
     @PutMapping("/{id}")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyAuthority('ROLE_CLIENT','CLIENT') or @garageAccess.allowed('CUSTOMER_UPDATE')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('CLIENT') or @garageAccess.allowed('CUSTOMER_UPDATE')")
     @Operation(summary = "Mettre à jour un client")
     public ResponseEntity<?> updateClient(@PathVariable Long id, @RequestBody @Valid ClientUpdateRequest request) {
-        boolean clientConnecte = org.springframework.security.core.context.SecurityContextHolder.getContext()
-                .getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_CLIENT") || a.getAuthority().equals("CLIENT"));
+        boolean clientConnecte = RoleAuthorities.hasRole(
+                SecurityContextHolder.getContext().getAuthentication(), "CLIENT");
         if (clientConnecte && !id.equals(clientService.getClientConnecte().getId())) {
             throw new org.springframework.security.access.AccessDeniedException("Un client ne peut modifier que son propre profil.");
         }
@@ -109,9 +116,9 @@ public class ClientController {
                             null, null, null, null, null, null)
                     : request;
             Client client = clientService.updateClient(id, update);
-            return ResponseEntity.ok(ClientListResponse.from(client));
+            return ResponseEntity.ok(toResponse(client));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -123,7 +130,7 @@ public class ClientController {
             clientService.archiveClient(id);
             return ResponseEntity.ok("Client archivé avec succès !");
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -135,7 +142,7 @@ public class ClientController {
             clientService.unarchiveClient(id);
             return ResponseEntity.ok("Client désarchivé avec succès !");
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -147,7 +154,7 @@ public class ClientController {
             clientService.deleteClient(id);
             return ResponseEntity.ok("Client supprimé avec succès !");
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -159,7 +166,7 @@ public class ClientController {
             clientService.anonymizeClient(id);
             return ResponseEntity.ok("Client anonymisé avec succès (RGPD) !");
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
@@ -184,7 +191,7 @@ public class ClientController {
     @Operation(summary = "Configurer la remise commerciale d'un client")
     public ResponseEntity<ClientListResponse> configurerRemise(@PathVariable Long id,
             @RequestBody @Valid RemiseClientRequest request) {
-        return ResponseEntity.ok(ClientListResponse.from(clientService.configurerRemise(id, request.montantRemise())));
+        return ResponseEntity.ok(toResponse(clientService.configurerRemise(id, request.montantRemise())));
     }
 
     @GetMapping("/{id}/portefeuille-prepaye")
@@ -236,6 +243,21 @@ public class ClientController {
     @Operation(summary = "Définir le plafond et l'échéance applicables à tout type de client")
     public ResponseEntity<ClientListResponse> updateConditionsFinancieres(@PathVariable Long id,
             @RequestBody @Valid sn.oas.facturation.features.client.dto.ConditionsFinancieresRequest request) {
-        return ResponseEntity.ok(ClientListResponse.from(clientService.updateConditionsFinancieres(id, request)));
+        return ResponseEntity.ok(toResponse(clientService.updateConditionsFinancieres(id, request)));
+    }
+
+    private Page<ClientListResponse> toResponsePage(Page<Client> page) {
+        Map<Long, Integer> counts = clientService.getVehicleCounts(page.getContent().stream().map(Client::getId).toList());
+        return page.map(client -> ClientListResponse.from(client, counts.getOrDefault(client.getId(), 0)));
+    }
+
+    private List<ClientListResponse> toResponseList(List<Client> clients) {
+        Map<Long, Integer> counts = clientService.getVehicleCounts(clients.stream().map(Client::getId).toList());
+        return clients.stream().map(client -> ClientListResponse.from(client, counts.getOrDefault(client.getId(), 0))).toList();
+    }
+
+    private ClientListResponse toResponse(Client client) {
+        Map<Long, Integer> counts = clientService.getVehicleCounts(List.of(client.getId()));
+        return ClientListResponse.from(client, counts.getOrDefault(client.getId(), 0));
     }
 }

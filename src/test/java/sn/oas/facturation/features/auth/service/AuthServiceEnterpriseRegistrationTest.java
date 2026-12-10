@@ -10,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import sn.oas.facturation.features.auth.dto.request.RegisterRequest;
+import sn.oas.facturation.features.auth.data.repository.RefreshTokenSessionRepository;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.client.data.enums.TypeClient;
 import sn.oas.facturation.features.client.repository.ClientRepository;
@@ -23,6 +24,7 @@ import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.user.service.UserService;
 import sn.oas.facturation.security.JwtUtil;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -41,6 +43,9 @@ class AuthServiceEnterpriseRegistrationTest {
     @Mock DocumentNumberGeneratorService documentNumberGeneratorService;
     @Mock EmailService emailService;
     @Mock ClientEmailTemplateService clientEmailTemplateService;
+    @Mock LoginRateLimiter loginRateLimiter;
+    @Mock RefreshTokenSessionRepository refreshTokenSessionRepository;
+    @Mock GarageContextResolver garageContextResolver;
 
     @InjectMocks AuthServiceImpl service;
 
@@ -52,7 +57,7 @@ class AuthServiceEnterpriseRegistrationTest {
         when(clientRepository.findMaxClientMatricule()).thenReturn(null);
         when(clientRepository.count()).thenReturn(0L);
         when(userService.existsByMatricule("CLT-00001")).thenReturn(false);
-        when(passwordEncoder.encode("secret1")).thenReturn("encoded-secret");
+        when(passwordEncoder.encode("SecurePass2026!")).thenReturn("encoded-secret");
 
         service.register(enterpriseRequest("SN-DKR-2026-A", "contact@orientauto.sn", "+221338200000"));
 
@@ -72,13 +77,26 @@ class AuthServiceEnterpriseRegistrationTest {
     void registerEnterpriseRejectsMissingNinea() {
         RegisterRequest request = new RegisterRequest(
                 null, "+221338200000", "orientauto1234", "Awa", "Diop", "contact@orientauto.sn",
-                "secret1", "secret1", TypeUser.CLIENT, null, null, null, null,
+                "SecurePass2026!", "SecurePass2026!", TypeUser.CLIENT, null, null, null, null,
                 TypeClient.ENTREPRISE, "Orient Auto Service", " ", "contact@orientauto.sn",
                 "+221338200000", "Rue 10, Dakar");
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.register(request));
 
         assertEquals("Le NINEA est obligatoire pour une entreprise.", error.getMessage());
+        verifyNoInteractions(userService, clientRepository);
+    }
+
+    @Test
+    void registrationRejectsAWeakPasswordBeforeLookingUpAccounts() {
+        RegisterRequest request = new RegisterRequest(
+                null, "+221338200000", "awa.diop", "Awa", "Diop", "awa@example.sn",
+                "short", "short", TypeUser.CLIENT, null, null, null, null,
+                null, null, null, null, null, null);
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.register(request));
+
+        assertEquals("Le mot de passe doit contenir au moins 15 caractères.", error.getMessage());
         verifyNoInteractions(userService, clientRepository);
     }
 
@@ -90,11 +108,11 @@ class AuthServiceEnterpriseRegistrationTest {
         when(clientRepository.findMaxClientMatricule()).thenReturn(null);
         when(clientRepository.count()).thenReturn(0L);
         when(userService.existsByMatricule("CLT-00001")).thenReturn(false);
-        when(passwordEncoder.encode("secret1")).thenReturn("encoded-secret");
+        when(passwordEncoder.encode("SecurePass2026!")).thenReturn("encoded-secret");
 
         service.register(new RegisterRequest(
                 null, "+221338200000", "awa.diop", "Awa", "Diop", "awa@example.sn",
-                "secret1", "secret1", TypeUser.CLIENT, null, null, null, null,
+                "SecurePass2026!", "SecurePass2026!", TypeUser.CLIENT, null, null, null, null,
                 null, null, null, null, null, null));
 
         ArgumentCaptor<User> savedUser = ArgumentCaptor.forClass(User.class);
@@ -107,7 +125,7 @@ class AuthServiceEnterpriseRegistrationTest {
 
     private RegisterRequest enterpriseRequest(String ninea, String email, String phone) {
         return new RegisterRequest(
-                null, phone, "orientauto1234", "Awa", "Diop", email, "secret1", "secret1",
+                null, phone, "orientauto1234", "Awa", "Diop", email, "SecurePass2026!", "SecurePass2026!",
                 TypeUser.CLIENT, null, null, null, null, TypeClient.ENTREPRISE,
                 "Orient Auto Service", ninea, email, phone, "Rue 10, Dakar");
     }

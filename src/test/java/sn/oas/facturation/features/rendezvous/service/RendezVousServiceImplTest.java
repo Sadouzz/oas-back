@@ -25,6 +25,7 @@ import sn.oas.facturation.features.rendezvous.repository.RendezVousRepository;
 import sn.oas.facturation.features.rendezvous.repository.DemandeDerogationPlafondRepository;
 import sn.oas.facturation.features.vehicule.repository.VehiculeRepository;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.exception.BadRequestException;
 
 import java.time.LocalDateTime;
@@ -45,6 +46,7 @@ class RendezVousServiceImplTest {
     @Mock AgentNotificationService agentNotificationService;
     @Mock OrdreReparationService ordreReparationService;
     @Mock DocumentNumberGeneratorService documentNumberGeneratorService;
+    @Mock GarageContextResolver garageContextResolver;
     @Mock PolitiqueFinanciereClientService politiqueFinanciereClientService;
     @Mock DemandeDerogationPlafondRepository demandeDerogationRepository;
 
@@ -55,6 +57,13 @@ class RendezVousServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(garageContextResolver.resolveClientSelectedGarage(anyLong()))
+                .thenAnswer(invocation -> garageRepository.findById(invocation.getArgument(0)).orElse(null));
+        lenient().when(garageContextResolver.resolveStaffRequest(nullable(Long.class)))
+                .thenAnswer(invocation -> {
+                    Long requestedId = invocation.getArgument(0);
+                    return requestedId == null ? null : garageRepository.findById(requestedId).orElse(null);
+                });
         client = Client.builder()
                 .id(4L)
                 .firstName("Awa")

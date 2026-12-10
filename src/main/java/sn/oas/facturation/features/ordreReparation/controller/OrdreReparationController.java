@@ -1,5 +1,7 @@
 package sn.oas.facturation.features.ordreReparation.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -101,7 +103,7 @@ public class OrdreReparationController {
             OrdreReparationResponseDTO dto = ordreReparationService.getOrdreReparationResponseById(id);
             return ResponseEntity.ok(dto);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -113,7 +115,7 @@ public class OrdreReparationController {
             sn.oas.facturation.features.ordreReparation.dto.responses.OrdreReparationSummaryDto summary = ordreReparationService.getOrdreReparationSummary(id);
             return ResponseEntity.ok(sn.oas.facturation.shared.dto.ApiResponse.success("Opération effectuée avec succès", summary));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -125,7 +127,7 @@ public class OrdreReparationController {
             OrdreReparation ordreReparation = ordreReparationService.createOrdreReparation(request);
             return ResponseEntity.ok(ordreReparationService.getOrdreReparationResponseById(ordreReparation.getId()));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -137,7 +139,7 @@ public class OrdreReparationController {
             OrdreReparation ordreReparation = ordreReparationService.updateOrdreReparation(id, request);
             return ResponseEntity.ok(ordreReparationService.getOrdreReparationResponseById(ordreReparation.getId()));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -148,7 +150,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepReception(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -159,7 +161,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepDiagnostic(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -170,7 +172,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepPiecesMo(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -181,7 +183,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepAssignation(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -192,7 +194,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepProforma(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -203,7 +205,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepOrdreTravail(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -214,7 +216,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepApprovisionnement(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -225,7 +227,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepBonSortie(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -236,7 +238,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepBL(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -247,7 +249,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepBL(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -258,7 +260,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepFacturation(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -269,7 +271,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepFacturation(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -280,7 +282,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepReparation(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -291,7 +293,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getStepLivraison(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -302,7 +304,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepReception(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -313,7 +315,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepDiagnostic(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -324,7 +326,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepPiecesMo(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -335,7 +337,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepAssignation(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -346,7 +348,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepProforma(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -357,7 +359,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepApprovisionnement(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -368,7 +370,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepBonSortie(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -379,7 +381,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepPaiement(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -390,7 +392,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepFacturation(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -401,7 +403,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepFacturation(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -412,7 +414,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepReparation(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -423,7 +425,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.updateStepLivraison(id, request));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -435,7 +437,7 @@ public class OrdreReparationController {
             ordreReparationService.deleteOrdreReparation(id);
             return ResponseEntity.ok("{\"message\": \"Fiche Atelier supprimée avec succès !\"}");
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -447,9 +449,7 @@ public class OrdreReparationController {
             ordreReparationService.assignTechnicien(ficheId, technicienId);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
-            log.error("Erreur lors de l'assignation du technicien {} à la fiche {}: {}", technicienId, ficheId, e.getMessage(), e);
-            return ResponseEntity.badRequest().body(java.util.Map.of("message",
-                    e.getMessage() != null ? e.getMessage() : "Erreur lors de l'assignation du technicien"));
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -461,7 +461,7 @@ public class OrdreReparationController {
             ordreReparationService.removeTechnicien(ficheId, technicienId);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -473,7 +473,7 @@ public class OrdreReparationController {
             ordreReparationService.assignTechnicienReparation(ficheId, technicienId);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -485,7 +485,7 @@ public class OrdreReparationController {
             ordreReparationService.removeTechnicienReparation(ficheId, technicienId);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body("{\"message\": \"" + e.getMessage() + "\"}");
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -501,7 +501,7 @@ public class OrdreReparationController {
                     "statut", fiche.getStatut() != null ? fiche.getStatut().name() : statut
             ));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -513,7 +513,7 @@ public class OrdreReparationController {
             ordreReparationService.restituerVehicule(id, request.signature(), request.garantieMois());
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -528,7 +528,7 @@ public class OrdreReparationController {
             List<PieceJointeDiagnosticResponse> pieces = ordreReparationService.getPiecesJointesDiagnostic(id, type);
             return ResponseEntity.ok(pieces);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -541,7 +541,7 @@ public class OrdreReparationController {
             PieceJointeDiagnosticResponse piece = ordreReparationService.addPieceJointeDiagnostic(id, request);
             return ResponseEntity.ok(piece);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -553,7 +553,7 @@ public class OrdreReparationController {
             ordreReparationService.deletePieceJointeDiagnostic(id, pieceJointeId);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -567,9 +567,9 @@ public class OrdreReparationController {
             OrdreReparation ordreReparation = ordreReparationService.createFromFicheAtelier(ficheAtelierId);
             return ResponseEntity.ok(ordreReparationService.getOrdreReparationResponseById(ordreReparation.getId()));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -589,7 +589,7 @@ public class OrdreReparationController {
         try {
             return ResponseEntity.ok(ordreReparationService.getRemarquesDiagnostic(id));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -611,7 +611,7 @@ public class OrdreReparationController {
             RemarqueDiagnosticResponse r = ordreReparationService.addRemarqueDiagnostic(id, null, contenu);
             return ResponseEntity.ok(r);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
@@ -623,7 +623,7 @@ public class OrdreReparationController {
             ordreReparationService.deleteRemarqueDiagnostic(id, remarqueId);
             return ResponseEntity.ok().build();
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 }

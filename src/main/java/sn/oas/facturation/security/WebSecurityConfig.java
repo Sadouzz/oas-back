@@ -36,7 +36,9 @@ public class WebSecurityConfig {
 
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
-    // private String[] allowedOrigins;
+
+    @Value("${app.security.api-docs-public:false}")
+    private boolean apiDocsPublic;
 
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
@@ -72,21 +74,29 @@ public class WebSecurityConfig {
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
+                .authorizeHttpRequests(auth -> {
+                    if (apiDocsPublic) {
+                        auth.requestMatchers(
+                                "/swagger-ui/**", "/swagger-ui.html",
+                                "/v3/api-docs", "/v3/api-docs/**",
+                                "/swagger-resources", "/swagger-resources/**", "/webjars/**")
+                                .permitAll();
+                    } else {
+                        auth.requestMatchers(
+                                "/swagger-ui/**", "/swagger-ui.html",
+                                "/v3/api-docs", "/v3/api-docs/**",
+                                "/swagger-resources", "/swagger-resources/**", "/webjars/**")
+                                .denyAll();
+                    }
+
+                    auth.requestMatchers(
                                 "/",
                                 "/api/auth/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/v3/api-docs/**",
-                                "/actuator/**",
                                 "/error",
                                 "/api/blog",
                                 "/api/blog/**",
                                 "/api/partenaires",
                                 "/api/partenaires/**",
-                                "/api/fournisseurs",
-                                "/api/fournisseurs/**",
                                 "/ws/**",
                                 "/ws-raw/**")
                         .permitAll()
@@ -94,20 +104,21 @@ public class WebSecurityConfig {
                                 "/api/marketplace/produits", "/api/marketplace/produits/**")
                         .permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/actuator", "/actuator/**")
+                        .hasAnyRole("SUPER_AGENT", "MASTER")
                         .requestMatchers("/api/admin/garages", "/api/admin/garages/**")
-                        .hasAnyAuthority("ROLE_SUPER_AGENT", "SUPER_AGENT", "CLIENT", "ROLE_CLIENT")
+                        .hasRole("SUPER_AGENT")
                         .requestMatchers("/api/admin/users/**")
-                        .hasAnyAuthority("ROLE_SUPER_AGENT", "SUPER_AGENT", "ROLE_MASTER", "MASTER")
+                        .hasAnyRole("SUPER_AGENT", "MASTER")
                         .requestMatchers("/api/admin/**")
-                        .hasAnyAuthority("ROLE_SUPER_AGENT", "SUPER_AGENT", "ROLE_MASTER", "MASTER",
-                                "ROLE_CHEF_ATELIER", "CHEF_ATELIER", "ROLE_AGENT_MAGASIN", "AGENT_MAGASIN",
-                                "ROLE_AGENT", "AGENT", "CLIENT", "ROLE_CLIENT")
+                        .hasAnyRole("SUPER_AGENT", "MASTER", "CHEF_ATELIER", "AGENT_MAGASIN", "AGENT")
                         .requestMatchers("/api/technicien/**")
-                        .hasAnyAuthority("ROLE_TECHNICIEN", "TECHNICIEN")
+                        .hasRole("TECHNICIEN")
                         .requestMatchers("/api/client-portal/**")
-                        .hasAnyAuthority("CLIENT", "ROLE_CLIENT")
+                        .hasRole("CLIENT")
                         .requestMatchers("/api/ordres-reparation/me")
-                        .hasAnyAuthority("CLIENT", "ROLE_CLIENT")
+                        .hasRole("CLIENT")
                         .requestMatchers("/api/proformas/email-decision/**")
                         .permitAll()
                         .requestMatchers("/api/factures/me", "/api/factures/me/**",
@@ -116,17 +127,16 @@ public class WebSecurityConfig {
                                 "/api/proformas/*/client-valider", "/api/proformas/*/client-refuser",
                                 "/api/devis-previsionnels/me", "/api/devis-previsionnels/me/**",
                                 "/api/devis-previsionnels/*/client-accepter", "/api/devis-previsionnels/*/client-refuser")
-                        .hasAnyAuthority("CLIENT", "ROLE_CLIENT")
+                        .hasRole("CLIENT")
                         .requestMatchers("/api/factures", "/api/factures/**",
                                 "/api/proformas", "/api/proformas/**",
                                 "/api/recus", "/api/recus/**",
                                 "/api/avoirs-ht", "/api/avoirs-ht/**",
                                 "/api/avoirs-ttc", "/api/avoirs-ttc/**",
                                 "/api/devis-previsionnels", "/api/devis-previsionnels/**")
-                        .hasAnyAuthority("ROLE_AGENT", "AGENT", "ROLE_SUPER_AGENT", "SUPER_AGENT",
-                                "ROLE_MASTER", "MASTER", "ROLE_CHEF_ATELIER", "CHEF_ATELIER",
-                                "ROLE_AGENT_MAGASIN", "AGENT_MAGASIN")
-                        .anyRequest().authenticated());
+                        .hasAnyRole("AGENT", "SUPER_AGENT", "MASTER", "CHEF_ATELIER", "AGENT_MAGASIN")
+                        .anyRequest().authenticated();
+                });
 
         http.addFilterBefore(
                 authTokenFilter,

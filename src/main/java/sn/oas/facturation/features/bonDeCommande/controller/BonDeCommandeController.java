@@ -22,7 +22,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/bons-de-commande")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*", maxAge = 3600)
 @Tag(name = "Bons de commande", description = "API pour la gestion des bons de commande")
 public class BonDeCommandeController {
 

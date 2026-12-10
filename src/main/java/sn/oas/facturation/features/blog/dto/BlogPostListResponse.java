@@ -16,9 +16,9 @@ public record BlogPostListResponse(
         String category,
         String readTime,
         Boolean featured,
-        int commentsCount
+        long commentsCount
 ) {
-    public static BlogPostListResponse from(BlogPost p) {
+    public static BlogPostListResponse from(BlogPost p, long commentsCount) {
         if (p == null) return null;
         return BlogPostListResponse.builder()
                 .id(p.getId())
@@ -30,7 +30,7 @@ public record BlogPostListResponse(
                 .category(p.getCategory())
                 .readTime(p.getReadTime())
                 .featured(p.getFeatured())
-                .commentsCount(p.getComments() != null ? p.getComments().size() : 0)
+                .commentsCount(commentsCount)
                 .build();
     }
 }

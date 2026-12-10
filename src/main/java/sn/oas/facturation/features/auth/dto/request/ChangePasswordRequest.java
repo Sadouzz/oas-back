@@ -8,6 +8,6 @@ public record ChangePasswordRequest(
         String username,
         @NotBlank @Size(max = 200)
         String oldPassword,
-        @NotBlank @Size(min = 6, max = 200)
+        @NotBlank @Size(min = 15, max = 72)
         String newPassword
 ) { }

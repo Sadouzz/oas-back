@@ -23,6 +23,7 @@ import sn.oas.facturation.features.rendezvous.dto.DemandeDerogationPlafondRespon
 import sn.oas.facturation.features.rendezvous.dto.DecisionDerogationPlafondRequest;
 import sn.oas.facturation.features.rendezvous.service.RendezVousService;
 import sn.oas.facturation.shared.exception.BadRequestException;
+import sn.oas.facturation.security.RoleAuthorities;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -93,12 +94,11 @@ public class RendezVousController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_CLIENT', 'CLIENT') or @garageAccess.allowed('APPOINTMENT_CREATE')")
+    @PreAuthorize("hasRole('CLIENT') or @garageAccess.allowed('APPOINTMENT_CREATE')")
     @Operation(summary = "Prendre ou créer un rendez-vous (Client ou Agents/Admin)")
     public ResponseEntity<RendezVousCreationResult> bookRendezVous(@RequestBody RendezVousRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean isClient = auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_CLIENT") || a.getAuthority().equals("CLIENT"));
+        boolean isClient = RoleAuthorities.hasRole(auth, "CLIENT");
 
         RendezVousCreationResult result;
         if (isClient) {
@@ -275,13 +275,12 @@ public class RendezVousController {
 
     // --- Consultation globale ---
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_CLIENT', 'CLIENT') or @garageAccess.allowed('APPOINTMENT_READ')")
+    @PreAuthorize("hasRole('CLIENT') or @garageAccess.allowed('APPOINTMENT_READ')")
     @Operation(summary = "Récupérer un rendez-vous par son ID")
     public ResponseEntity<RendezVousResponse> getRendezVousById(@PathVariable Long id) {
         RendezVous rv = rendezvousService.getById(id);
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean isClient = auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_CLIENT") || a.getAuthority().equals("CLIENT"));
+        boolean isClient = RoleAuthorities.hasRole(auth, "CLIENT");
         if (isClient) {
             Client client = clientService.getClientConnecte();
             if (rv.getClient() == null || !rv.getClient().getId().equals(client.getId())) {

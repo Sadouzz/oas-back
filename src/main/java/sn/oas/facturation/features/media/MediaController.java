@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import sn.oas.facturation.features.media.dto.MediaSignatureResponse;
+import sn.oas.facturation.security.RoleAuthorities;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -23,6 +25,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 @Tag(name = "Médias", description = "Signature d'upload Cloudinary — le fichier part directement du client vers Cloudinary, jamais par ce serveur")
 public class MediaController {
+
+    private static final long MAX_DOCUMENT_SIZE_BYTES = 10L * 1024 * 1024;
+    private static final long MAX_VIDEO_SIZE_BYTES = 100L * 1024 * 1024;
+    private static final String MEDIA_FORMATS = "jpg,jpeg,png,webp,gif,mp4,mov,webm,avi";
+    private static final String DOCUMENT_FORMATS = "jpg,jpeg,png,webp,pdf,docx,txt,xlsx";
+    private static final String TEMPLATE_IMAGE_FORMATS = "jpg,jpeg,png";
 
     private final Cloudinary cloudinary;
 
@@ -55,31 +63,45 @@ public class MediaController {
 
         Map<String, Object> paramsToSign = new HashMap<>();
         paramsToSign.put("timestamp", timestamp);
+        String allowedFormats = allowedFormatsForFolder(safeFolder);
+        paramsToSign.put("allowed_formats", allowedFormats);
         if (safeFolder != null) {
             paramsToSign.put("folder", safeFolder);
         }
 
         String signature = cloudinary.apiSignRequest(paramsToSign, cloudinary.config.apiSecret);
 
-        return ResponseEntity.ok(new MediaSignatureResponse(signature, timestamp, apiKey, cloudName, safeFolder));
+        return ResponseEntity.ok(new MediaSignatureResponse(
+                signature, timestamp, apiKey, cloudName, safeFolder, allowedFormats,
+                maxFileSizeBytesForFolder(safeFolder)));
+    }
+
+    private long maxFileSizeBytesForFolder(String folder) {
+        return "oas/temp".equals(folder) ? MAX_VIDEO_SIZE_BYTES : MAX_DOCUMENT_SIZE_BYTES;
+    }
+
+    private String allowedFormatsForFolder(String folder) {
+        if ("oas/pdf-templates".equals(folder)) return TEMPLATE_IMAGE_FORMATS;
+        if ("oas/ordres-reparation/diagnostic".equals(folder)) return "jpg,jpeg,png,webp,pdf";
+        if (isInsideFolder(folder, "oas/ordres-travail")) return DOCUMENT_FORMATS;
+        return MEDIA_FORMATS;
+    }
+
+    private boolean isInsideFolder(String folder, String allowedRoot) {
+        return folder != null && (folder.equals(allowedRoot) || folder.startsWith(allowedRoot + "/"));
     }
 
     private boolean isAllowedFolder(String folder, Authentication authentication) {
         if (folder == null || authentication == null) return false;
-        boolean technician = authentication.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_TECHNICIEN".equals(a.getAuthority()) || "TECHNICIEN".equals(a.getAuthority()));
-        boolean staff = authentication.getAuthorities().stream().anyMatch(a -> switch (a.getAuthority()) {
-            case "ROLE_AGENT", "AGENT", "ROLE_SUPER_AGENT", "SUPER_AGENT", "ROLE_MASTER", "MASTER",
-                    "ROLE_CHEF_ATELIER", "CHEF_ATELIER", "ROLE_AGENT_MAGASIN", "AGENT_MAGASIN" -> true;
-            default -> false;
-        });
+        boolean technician = RoleAuthorities.hasRole(authentication, "TECHNICIEN");
+        boolean staff = RoleAuthorities.hasAnyRole(authentication,
+                List.of("AGENT", "SUPER_AGENT", "MASTER", "CHEF_ATELIER", "AGENT_MAGASIN"));
         if ("oas/temp".equals(folder)) return technician || staff;
         if ("oas/ordres-reparation/diagnostic".equals(folder)) return technician || staff;
-        if (folder.startsWith("oas/ordres-travail")) return technician || staff;
-        if (folder.startsWith("oas/ordres-reparation")) return technician || staff;
-        return "oas/pdf-templates".equals(folder) && authentication.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_SUPER_AGENT".equals(a.getAuthority()) || "SUPER_AGENT".equals(a.getAuthority())
-                        || "ROLE_MASTER".equals(a.getAuthority()) || "MASTER".equals(a.getAuthority()));
+        if (isInsideFolder(folder, "oas/ordres-travail")) return technician || staff;
+        if (isInsideFolder(folder, "oas/ordres-reparation")) return technician || staff;
+        return "oas/pdf-templates".equals(folder)
+                && RoleAuthorities.hasAnyRole(authentication, List.of("SUPER_AGENT", "MASTER"));
     }
 
     private String sanitizeFolder(String folder) {

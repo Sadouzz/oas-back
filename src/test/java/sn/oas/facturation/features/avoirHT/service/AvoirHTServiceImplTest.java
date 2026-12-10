@@ -29,6 +29,7 @@ import sn.oas.facturation.features.piecedetache.repository.PieceMouvementReposit
 import sn.oas.facturation.features.recu.repository.RecuRepository;
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
 import sn.oas.facturation.shared.exception.BadRequestException;
 
@@ -55,6 +56,7 @@ class AvoirHTServiceImplTest {
     @Mock PieceDetacheRepository pieceDetacheRepository;
     @Mock PieceMouvementRepository pieceMouvementRepository;
     @Mock DocumentNumberGeneratorService documentNumberGeneratorService;
+    @Mock GarageContextResolver garageContextResolver;
     @Mock HtmlToPdfService htmlToPdfService;
 
     private AvoirHTServiceImpl service;
@@ -71,7 +73,7 @@ class AvoirHTServiceImplTest {
                 avoirHTRepository,
                 noteDePrixRepository,
                 userRepository,
-                garageRepository,
+                garageContextResolver,
                 documentNumberGeneratorService,
                 htmlToPdfService,
                 support);

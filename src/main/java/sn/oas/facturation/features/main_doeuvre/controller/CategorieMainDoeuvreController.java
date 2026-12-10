@@ -15,7 +15,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/categorie-main-doeuvres")
 @RequiredArgsConstructor
-@CrossOrigin("*") // Or follow your CORS policy
 public class CategorieMainDoeuvreController {
 
     private final CategorieMainDoeuvreService categorieService;

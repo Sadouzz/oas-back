@@ -19,7 +19,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/categories")
 @RequiredArgsConstructor
-@CrossOrigin("*")
 @Tag(name = "Catégories de pièces", description = "API de gestion des catégories de pièces détachées")
 public class CategorieController {
 

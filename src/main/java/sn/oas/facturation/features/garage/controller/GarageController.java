@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 import sn.oas.facturation.features.garage.dto.GarageRequest;
@@ -16,6 +17,7 @@ import sn.oas.facturation.features.garage.service.GarageService;
 @RequestMapping("/api/admin/garages")
 @RequiredArgsConstructor
 @Tag(name = "Gestion des garages", description = "API pour la gestion des garages")
+@PreAuthorize("hasRole('SUPER_AGENT')")
 public class GarageController {
 
     private final GarageService garageService;

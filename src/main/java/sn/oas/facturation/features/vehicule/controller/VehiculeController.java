@@ -63,8 +63,8 @@ public class VehiculeController {
     @GetMapping("/{id}")
     @PreAuthorize("@garageAccess.allowed('VEHICLE_READ')")
     @Operation(summary = "Récupérer un véhicule par son ID")
-    public ResponseEntity<Vehicule> getVehiculeById(@PathVariable Long id) {
-        return ResponseEntity.ok(vehiculeService.getVehiculeById(id));
+    public ResponseEntity<VehiculeListResponse> getVehiculeById(@PathVariable Long id) {
+        return ResponseEntity.ok(VehiculeListResponse.from(vehiculeService.getVehiculeById(id)));
     }
 
     @GetMapping("/{id}/historique")
@@ -105,15 +105,15 @@ public class VehiculeController {
         @CacheEvict(value = "dashboard_chef_atelier", allEntries = true),
         @CacheEvict(value = "dashboard_agent", allEntries = true)
     })*/
-    public ResponseEntity<Vehicule> createVehicule(@jakarta.validation.Valid @RequestBody VehiculeRequest request) {
-        return new ResponseEntity<>(vehiculeService.createVehicule(request), HttpStatus.CREATED);
+    public ResponseEntity<VehiculeListResponse> createVehicule(@jakarta.validation.Valid @RequestBody VehiculeRequest request) {
+        return new ResponseEntity<>(VehiculeListResponse.from(vehiculeService.createVehicule(request)), HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@garageAccess.allowed('VEHICLE_UPDATE')")
     @Operation(summary = "Mettre à jour un véhicule")
-    public ResponseEntity<Vehicule> updateVehicule(@PathVariable Long id, @jakarta.validation.Valid @RequestBody VehiculeRequest request) {
-        return ResponseEntity.ok(vehiculeService.updateVehicule(id, request));
+    public ResponseEntity<VehiculeListResponse> updateVehicule(@PathVariable Long id, @jakarta.validation.Valid @RequestBody VehiculeRequest request) {
+        return ResponseEntity.ok(VehiculeListResponse.from(vehiculeService.updateVehicule(id, request)));
     }
 
     @DeleteMapping("/{id}")
@@ -146,7 +146,7 @@ public class VehiculeController {
     }
 
     @GetMapping("/me")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Lister les véhicules du client connecté")
     public ResponseEntity<List<VehiculeListResponse>> getMyVehicules() {
         Client client = clientService.getClientConnecte();
@@ -155,7 +155,7 @@ public class VehiculeController {
     }
 
     @GetMapping("/me/{id}")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Récupérer un véhicule appartenant au client connecté")
     public ResponseEntity<VehiculeListResponse> getMyVehicule(@PathVariable Long id) {
         Client client = clientService.getClientConnecte();
@@ -167,7 +167,7 @@ public class VehiculeController {
     }
 
     @PostMapping("/me")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Enregistrer un véhicule pour le client connecté")
     public ResponseEntity<VehiculeListResponse> addMyVehicule(@jakarta.validation.Valid @RequestBody VehiculeRequest request) {
         Client client = clientService.getClientConnecte();
@@ -190,7 +190,7 @@ public class VehiculeController {
     }
 
     @DeleteMapping("/me/{id}")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Archiver un véhicule du client connecté")
     public ResponseEntity<Void> archiveMyVehicule(@PathVariable Long id) {
         Client client = clientService.getClientConnecte();

@@ -7,6 +7,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +35,7 @@ import sn.oas.facturation.features.rendezvous.data.enums.RendezVousStatus;
 import sn.oas.facturation.features.rendezvous.repository.RendezVousRepository;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
+import sn.oas.facturation.shared.validation.PasswordPolicy;
 import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 import sn.oas.facturation.features.vehicule.repository.VehiculeRepository;
 
@@ -56,7 +58,8 @@ import java.util.List;
 @Order(1)
 public class DemoDataSeeder implements CommandLineRunner {
 
-    private static final String DEMO_PASSWORD = "passer";
+    @Value("${app.seed.demo-password:}")
+    private String demoPassword;
 
     private final GarageRepository garageRepository;
     private final AgentRepository agentRepository;
@@ -73,6 +76,7 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        PasswordPolicy.validate(demoPassword);
         log.info("=== Vérification des données de démonstration ===");
         dropOutdatedConstraints();
 
@@ -93,7 +97,7 @@ public class DemoDataSeeder implements CommandLineRunner {
 
         seedMessages(dakar, clients, agents);
 
-        log.info("=== Données de démonstration prêtes (mot de passe commun : {}) ===", DEMO_PASSWORD);
+        log.info("=== Données de démonstration prêtes. Utiliser le mot de passe local configuré dans DEMO_DATA_PASSWORD. ===");
     }
 
     private void dropOutdatedConstraints() {
@@ -246,7 +250,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                 .firstName(firstName)
                 .lastName(lastName)
                 .email(email)
-                .password(passwordEncoder.encode(DEMO_PASSWORD))
+                .password(passwordEncoder.encode(demoPassword))
                 .type(TypeUser.AGENT)
                 .role(role)
                 .garage(garage)
@@ -303,7 +307,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                 .firstName(firstName)
                 .lastName(lastName)
                 .email(email)
-                .password(passwordEncoder.encode(DEMO_PASSWORD))
+                .password(passwordEncoder.encode(demoPassword))
                 .type(TypeUser.CLIENT)
                 .typeClient(TypeClient.PARTICULIER)
                 .build();
@@ -391,7 +395,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                         .firstName(s.firstName())
                         .lastName(s.lastName())
                         .email(s.email())
-                        .password(passwordEncoder.encode(DEMO_PASSWORD))
+                        .password(passwordEncoder.encode(demoPassword))
                         .type(TypeUser.TECHNICIEN)
                         .specialite(s.specialite())
                         .garage(s.garage())

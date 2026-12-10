@@ -42,11 +42,14 @@ Copy `.env.example` to `.env` at the backend root and replace the placeholder va
 `DATABASE_HOSTNAME` remains supported as a legacy alias for the database username in the `dev` profile. The frontend API URL is configured in `oas-front/src/environments/environment.ts` and `environment.prod.ts`; Angular does not load the backend `.env` file.
 
 ### Profiles
-The active profile is controlled via the `SPRING_ACTIVE_PROFILE` environment variable (defaults to `dev`).
+The active profile is controlled via `SPRING_PROFILES_ACTIVE` (preferred) or the legacy `SPRING_ACTIVE_PROFILE`. If neither is set, the application uses the safe `prod` profile. Set `SPRING_PROFILES_ACTIVE=dev` explicitly for local development; `.env.example` does this for local setup.
 In `dev` mode:
 - DDL Auto is set to `update`.
 - Server runs on port `9090`.
 - CORS allows connections from `http://localhost:4200`, `http://localhost:5173`, `http://10.10.10.51`.
+- SQL statements and detailed Spring Security logs are enabled for local debugging. Keep this profile off production systems.
+
+In `prod` mode, SQL statement logging is disabled, Spring Security logs are limited to `INFO`, and demo seeders are disabled. Demo seeders are only available in `dev` with `app.seed.enabled=true` and require a local `DEMO_DATA_PASSWORD`.
 
 ## Running the Application
 

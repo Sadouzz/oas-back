@@ -16,8 +16,7 @@ import sn.oas.facturation.features.ficheAtelier.repository.FicheAtelierRepositor
 import sn.oas.facturation.features.ficheAtelierConfig.data.entity.FicheAtelierConfig;
 import sn.oas.facturation.features.ficheAtelierConfig.repository.FicheAtelierConfigRepository;
 import sn.oas.facturation.features.garage.data.entity.Garage;
-import sn.oas.facturation.features.garage.repository.GarageRepository;
-import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 
 import java.text.Normalizer;
 import java.util.*;
@@ -30,8 +29,7 @@ import java.util.stream.Collectors;
 public class FicheAtelierConfigController {
 
     private final FicheAtelierConfigRepository repository;
-    private final GarageRepository garageRepository;
-    private final DocumentNumberGeneratorService documentNumberGeneratorService;
+    private final GarageContextResolver garageContextResolver;
     private final FicheAtelierRepository ficheAtelierRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -88,9 +86,8 @@ public class FicheAtelierConfigController {
     @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_READ')")
     public ResponseEntity<List<FicheAtelierConfig>> getAll() {
         Garage garage = resolveGarage();
-        List<FicheAtelierConfig> configs = (garage != null)
-                ? repository.findByGarageId(garage.getId()).map(List::of).orElseGet(List::of)
-                : repository.findAll();
+        List<FicheAtelierConfig> configs = repository.findByGarageId(garage.getId())
+                .map(List::of).orElseGet(List::of);
 
         if (configs.isEmpty()) {
             FicheAtelierConfig defaultConfig = getOrCreateDefaultConfig(garage);
@@ -103,9 +100,8 @@ public class FicheAtelierConfigController {
     @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_READ')")
     public ResponseEntity<FicheAtelierConfig> getCurrent() {
         Garage garage = resolveGarage();
-        FicheAtelierConfig config = (garage != null)
-                ? repository.findByGarageId(garage.getId()).orElseGet(() -> getOrCreateDefaultConfig(garage))
-                : repository.findFirstByOrderByIdAsc().orElseGet(() -> getOrCreateDefaultConfig(garage));
+        FicheAtelierConfig config = repository.findByGarageId(garage.getId())
+                .orElseGet(() -> getOrCreateDefaultConfig(garage));
         return ResponseEntity.ok(enrichConfig(config));
     }
 
@@ -126,19 +122,16 @@ public class FicheAtelierConfigController {
     public ResponseEntity<FicheAtelierConfig> create(@RequestBody(required = false) String rawBody) {
         Garage garage = resolveGarage();
         JsonNode payload = parseJson(rawBody);
-        String jsonToSave = extractAndProcessConfigJson(payload, garage != null ? repository.findByGarageId(garage.getId()).orElse(null) : null);
+        String jsonToSave = extractAndProcessConfigJson(payload, repository.findByGarageId(garage.getId()).orElse(null));
 
-        FicheAtelierConfig config;
-        if (garage != null) {
-            var existing = repository.findByGarageId(garage.getId());
-            if (existing.isPresent()) {
-                config = existing.get();
-                config.setConfigJson(jsonToSave);
-                return ResponseEntity.ok(enrichConfig(repository.save(config)));
-            }
+        var existing = repository.findByGarageId(garage.getId());
+        if (existing.isPresent()) {
+            FicheAtelierConfig config = existing.get();
+            config.setConfigJson(jsonToSave);
+            return ResponseEntity.ok(enrichConfig(repository.save(config)));
         }
 
-        config = FicheAtelierConfig.builder()
+        FicheAtelierConfig config = FicheAtelierConfig.builder()
                 .garage(garage)
                 .configJson(jsonToSave)
                 .build();
@@ -148,22 +141,15 @@ public class FicheAtelierConfigController {
     @PutMapping("/{id}")
     @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_UPDATE')")
     public ResponseEntity<FicheAtelierConfig> update(@PathVariable Long id, @RequestBody(required = false) String rawBody) {
-        FicheAtelierConfig existing = repository.findById(id).orElse(null);
+        Garage garage = resolveGarage();
+        FicheAtelierConfig existing = repository.findByIdAndGarageId(id, garage.getId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Configuration atelier introuvable."));
         JsonNode payload = parseJson(rawBody);
         String jsonToSave = extractAndProcessConfigJson(payload, existing);
 
-        if (existing != null) {
-            existing.setConfigJson(jsonToSave);
-            return ResponseEntity.ok(enrichConfig(repository.save(existing)));
-        } else {
-            Garage garage = resolveGarage();
-            FicheAtelierConfig entity = FicheAtelierConfig.builder()
-                    .id(id)
-                    .garage(garage)
-                    .configJson(jsonToSave)
-                    .build();
-            return ResponseEntity.ok(enrichConfig(repository.save(entity)));
-        }
+        existing.setConfigJson(jsonToSave);
+        return ResponseEntity.ok(enrichConfig(repository.save(existing)));
     }
 
     private JsonNode parseJson(String raw) {
@@ -179,27 +165,22 @@ public class FicheAtelierConfigController {
     @DeleteMapping("/{id}")
     @PreAuthorize("@garageAccess.allowed('WORKSHOP_CONFIG_DELETE')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        repository.deleteById(id);
+        Garage garage = resolveGarage();
+        FicheAtelierConfig config = repository.findByIdAndGarageId(id, garage.getId())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Configuration atelier introuvable."));
+        repository.delete(config);
         return ResponseEntity.noContent().build();
     }
 
     private Garage resolveGarage() {
-        try {
-            Garage g = documentNumberGeneratorService.getCurrentGarage();
-            if (g != null) return g;
-        } catch (Exception ignored) {}
-        return garageRepository.findAll().stream().findFirst().orElse(null);
+        return garageContextResolver.resolveCurrentGarage();
     }
 
     private FicheAtelierConfig getOrCreateDefaultConfig(Garage garage) {
-        if (garage == null) {
-            garage = resolveGarage();
-        }
-        if (garage != null) {
-            var existing = repository.findByGarageId(garage.getId());
-            if (existing.isPresent()) {
-                return existing.get();
-            }
+        var existing = repository.findByGarageId(garage.getId());
+        if (existing.isPresent()) {
+            return existing.get();
         }
         FicheAtelierConfig config = FicheAtelierConfig.builder()
                 .garage(garage)

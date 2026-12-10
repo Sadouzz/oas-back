@@ -12,6 +12,7 @@ import sn.oas.facturation.features.ficheAtelier.data.entity.FicheAtelierPdf;
 import sn.oas.facturation.features.ficheAtelier.repository.FicheAtelierRepository;
 import sn.oas.facturation.features.ficheAtelier.repository.FicheAtelierPdfRepository;
 import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
+import sn.oas.facturation.features.pdfTemplate.service.PdfTemplateService;
 
 import java.util.Optional;
 import java.util.List;
@@ -50,7 +51,8 @@ class FicheAtelierPdfServiceTest {
                 .build();
         when(repository.findById(1L)).thenReturn(Optional.of(fiche));
         when(pdfRepository.findById(1L)).thenReturn(Optional.empty());
-        FicheAtelierPdfService service = new FicheAtelierPdfService(repository, pdfRepository, new HtmlToPdfService(null));
+        FicheAtelierPdfService service = new FicheAtelierPdfService(repository, pdfRepository,
+                new HtmlToPdfService(mock(PdfTemplateService.class)));
 
         byte[] pdf = service.generer(1L);
 
@@ -75,7 +77,8 @@ class FicheAtelierPdfServiceTest {
         FicheAtelier fiche = FicheAtelier.builder().id(1L).build();
         when(repository.findById(1L)).thenReturn(Optional.of(fiche));
         when(pdfRepository.findById(1L)).thenReturn(Optional.of(new FicheAtelierPdf(1L, snapshot)));
-        FicheAtelierPdfService service = new FicheAtelierPdfService(repository, pdfRepository, new HtmlToPdfService(null));
+        FicheAtelierPdfService service = new FicheAtelierPdfService(repository, pdfRepository,
+                new HtmlToPdfService(mock(PdfTemplateService.class)));
 
         assertSame(snapshot, service.generer(1L));
     }

@@ -1,6 +1,7 @@
 package sn.oas.facturation.piecedetache.controller;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -11,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import sn.oas.facturation.features.user.data.entity.Agent;
 import sn.oas.facturation.features.user.data.enums.Role;
 import sn.oas.facturation.features.user.data.enums.GaragePermission;
+import sn.oas.facturation.features.garage.data.entity.Garage;
+import sn.oas.facturation.features.garage.repository.GarageRepository;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -26,10 +29,33 @@ class PieceDetacheControllerIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private GarageRepository garageRepository;
+
+    private Agent magasinier;
+    private Agent agent;
+    private Agent chefAtelier;
+
+    @BeforeEach
+    void setUpGarageUsers() {
+        Garage garage = garageRepository.save(Garage.builder()
+                .nom("Garage test")
+                .localite("Dakar")
+                .prefixe("TST01")
+                .build());
+        magasinier = testAgent("magasin@test.sn", Role.AGENT_MAGASIN, garage);
+        agent = testAgent("agent@test.sn", Role.AGENT, garage);
+        chefAtelier = testAgent("atelier@test.sn", Role.CHEF_ATELIER, garage);
+    }
+
+    private Agent testAgent(String username, Role role, Garage garage) {
+        return Agent.builder().username(username).role(role).garage(garage).build();
+    }
+
     @Test
     void createPdp_returnsOk() throws Exception {
         mockMvc.perform(post("/api/pieces-detachees/create")
-                        .with(user("magasin@test.sn").roles("AGENT_MAGASIN"))
+                        .with(user(magasinier))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -56,7 +82,7 @@ class PieceDetacheControllerIntegrationTest {
         createPdgViaApi("SN-PDS-FILTER", "REF-F2", "Carrosserie");
 
         mockMvc.perform(get("/api/pieces-detachees")
-                        .with(user("agent@test.sn").roles("AGENT"))
+                        .with(user(agent))
                         .param("type", "PDG"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content", hasSize(greaterThanOrEqualTo(1))))
@@ -68,7 +94,7 @@ class PieceDetacheControllerIntegrationTest {
         createPdgViaApi("SN-SEARCH-001", "REF-S1", "Transmission");
 
         mockMvc.perform(get("/api/pieces-detachees")
-                        .with(user("agent@test.sn").roles("AGENT"))
+                        .with(user(agent))
                         .param("keyword", "SEARCH"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[*].designation", hasItem(containsStringIgnoringCase("SEARCH"))));
@@ -94,11 +120,11 @@ class PieceDetacheControllerIntegrationTest {
     @Test
     void chefAtelierCanReadButCannotCreateParts() throws Exception {
         mockMvc.perform(get("/api/pieces-detachees")
-                        .with(user("atelier@test.sn").roles("CHEF_ATELIER")))
+                        .with(user(chefAtelier)))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/pieces-detachees/create")
-                        .with(user("atelier@test.sn").roles("CHEF_ATELIER"))
+                        .with(user(chefAtelier))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"PDP","designation":"Pièce test","reference":"PDP-TEST"}
@@ -135,7 +161,7 @@ class PieceDetacheControllerIntegrationTest {
 
     private void createPdgViaApi(String numeroSerie, String reference, String categorie) throws Exception {
         mockMvc.perform(post("/api/pieces-detachees/create")
-                        .with(user("magasin@test.sn").roles("AGENT_MAGASIN"))
+                        .with(user(magasinier))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

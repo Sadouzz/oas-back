@@ -8,6 +8,7 @@ import org.hibernate.annotations.FilterDef;
 import org.hibernate.annotations.ParamDef;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import sn.oas.facturation.security.RoleAuthorities;
 
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.garage.data.entity.Garage;
@@ -49,6 +50,6 @@ public class Technicien extends User implements sn.oas.facturation.shared.tenant
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_TECHNICIEN"));
+        return List.of(new SimpleGrantedAuthority(RoleAuthorities.forRole("TECHNICIEN")));
     }
 }

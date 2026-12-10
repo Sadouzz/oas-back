@@ -15,10 +15,13 @@ public class HomeController {
     @Value("${server.port:9090}")
     private String serverPort;
 
+    @Value("${springdoc.swagger-ui.enabled:true}")
+    private boolean swaggerUiEnabled;
+
     @GetMapping("/")
-    @Operation(summary = "Rediriger vers Swagger UI")
+    @Operation(summary = "Ouvrir la documentation ou vérifier le statut de l’API")
     public RedirectView redirectToSwagger() {
-        return new RedirectView("/swagger-ui/index.html");
+        return new RedirectView(swaggerUiEnabled ? "/swagger-ui/index.html" : "/actuator/health");
     }
 
     @GetMapping("/status")
