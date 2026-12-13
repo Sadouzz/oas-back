@@ -24,6 +24,17 @@ import java.util.List;
 public class NoteDePrixController {
 
     private final NoteDePrixService noteDePrixService;
+    private final sn.oas.facturation.features.noteDePrix.service.NoteDePrixPdfService noteDePrixPdfService;
+
+    @GetMapping("/{id}/pdf")
+    @Operation(summary = "Télécharger le PDF d'une note de prix")
+    public ResponseEntity<byte[]> pdf(@PathVariable Long id, @RequestParam(required = false) String layoutKey) {
+        byte[] pdf = noteDePrixPdfService.generatePdf(id, layoutKey);
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=note-de-prix-" + id + ".pdf")
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .body(pdf);
+    }
 
     @PostMapping
     @Operation(summary = "Créer une nouvelle note de prix")

@@ -37,6 +37,22 @@ public class ClientEmailTemplateService {
         );
     }
 
+    public String vehiculeRestitue(String prenom, String numero, String immatriculation, int garantieMois, String document) {
+        return render(
+                "LIVRAISON DE VOTRE VÉHICULE",
+                "Votre véhicule vous a été restitué",
+                "La restitution de votre véhicule a été enregistrée avec votre signature. Merci de votre confiance.",
+                prenom,
+                List.of(new Detail("Référence du dossier", numero), new Detail("Véhicule", immatriculation),
+                        new Detail("Garantie", garantieMois + " mois à compter de la restitution")),
+                "Conditions de garantie",
+                "Pour cette réparation, votre véhicule bénéficie de " + garantieMois + " mois de garantie à compter de ce jour. "
+                        + "Passé ce délai, OAS décline toute responsabilité concernant les travaux réalisés.",
+                document == null ? "Conservez ce message avec vos documents d’entretien."
+                        : "Votre " + document + " est jointe au format PDF. Conservez-la avec vos documents d’entretien."
+        );
+    }
+
     public String facture(String prenom, String numero) {
         return render(
                 "DOCUMENT DE FACTURATION",
