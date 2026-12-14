@@ -1,7 +1,10 @@
 package sn.oas.facturation.features.pdfGenerator.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import sn.oas.facturation.features.fiscal.service.FiscalConfigurationService;
+import sn.oas.facturation.features.notification.service.ClientEmailTemplateDefaults;
+import sn.oas.facturation.features.notification.service.ClientEmailTemplateService;
 import sn.oas.facturation.features.proforma.data.entity.Proforma;
 
 import java.math.BigDecimal;
@@ -16,10 +19,19 @@ public class ProformaGenerator {
 
     private final HtmlToPdfService htmlToPdfService;
     private final FiscalConfigurationService fiscalConfigurationService;
+    private final ClientEmailTemplateService clientEmailTemplateService;
 
     public ProformaGenerator(HtmlToPdfService htmlToPdfService, FiscalConfigurationService fiscalConfigurationService) {
+        this(htmlToPdfService, fiscalConfigurationService, null);
+    }
+
+    @Autowired
+    public ProformaGenerator(HtmlToPdfService htmlToPdfService,
+                             FiscalConfigurationService fiscalConfigurationService,
+                             ClientEmailTemplateService clientEmailTemplateService) {
         this.htmlToPdfService = htmlToPdfService;
         this.fiscalConfigurationService = fiscalConfigurationService;
+        this.clientEmailTemplateService = clientEmailTemplateService;
     }
 
     public byte[] genererProformaPdf(Proforma p) {
@@ -67,16 +79,26 @@ public class ProformaGenerator {
         boolean tvaApplicable = Boolean.TRUE.equals(proforma.getTvaApplicable())
                 || (proforma.getTvaApplicable() == null && proforma.getMontantTVA() != null
                     && proforma.getMontantTVA().signum() > 0);
-        String detailTotal = timbreHistorique
-                ? "Le montant de timbre historique déjà enregistré sur ce proforma est conservé dans son total. "
-                : "Aucun timbre n'est ajouté au total de ce proforma. ";
-        String regimeFacture = tvaApplicable
-                ? "La facture émise avec TVA ne portera pas de timbre fiscal."
-                : "Si une facture est émise en HT à partir de ce proforma, le timbre fiscal au taux de " + rate
-                    + " % sera inclus une seule fois dans le total de la facture, dès son émission.";
+        String codeDetail = timbreHistorique
+                ? ClientEmailTemplateDefaults.CODE_PROFORMA_NOTICE_TIMBRE_HISTORIQUE
+                : ClientEmailTemplateDefaults.CODE_PROFORMA_NOTICE_SANS_TIMBRE;
+        String codeRegime = tvaApplicable
+                ? ClientEmailTemplateDefaults.CODE_PROFORMA_NOTICE_REGIME_TVA
+                : ClientEmailTemplateDefaults.CODE_PROFORMA_NOTICE_REGIME_HT;
+        var vars = java.util.Map.of("rate", rate == null ? "" : rate);
+        String detailTotal = resolveNoticeText(codeDetail, vars);
+        String regimeFacture = resolveNoticeText(codeRegime, vars);
         return "<div style=\"margin-top:10px;padding:8px;border:1px solid #d9e2ec;font-size:9pt;\">"
-                + detailTotal + regimeFacture
+                + detailTotal + " " + regimeFacture
                 + "</div>";
+    }
+
+    private String resolveNoticeText(String code, java.util.Map<String, String> vars) {
+        if (clientEmailTemplateService != null) {
+            return clientEmailTemplateService.renderSectionText(code, vars);
+        }
+        return ClientEmailTemplateDefaults.applyPlaceholders(
+                ClientEmailTemplateDefaults.getDefault(code).getSectionBody(), vars);
     }
 
     private String construireHtmlProforma(Proforma p) {

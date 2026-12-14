@@ -1,97 +1,113 @@
 package sn.oas.facturation.features.notification.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import sn.oas.facturation.features.notification.data.entity.ClientEmailTemplateConfig;
+import sn.oas.facturation.features.notification.repository.ClientEmailTemplateConfigRepository;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Shared, email-client-safe presentation and French copy for messages sent to clients.
+ * Templates are configurable in database via {@link ClientEmailTemplateConfigRepository},
+ * with automatic fallback to {@link ClientEmailTemplateDefaults}.
  * Dynamic values are always escaped before they are inserted into the HTML document.
  */
 @Service
 public class ClientEmailTemplateService {
 
+    private final ClientEmailTemplateConfigRepository templateConfigRepository;
+
+    public ClientEmailTemplateService() {
+        this.templateConfigRepository = null;
+    }
+
+    @Autowired
+    public ClientEmailTemplateService(ClientEmailTemplateConfigRepository templateConfigRepository) {
+        this.templateConfigRepository = templateConfigRepository;
+    }
+
     public String ordreCree(String prenom, String numero, String immatriculation) {
-        return render(
-                "SUIVI DE VOTRE VÉHICULE",
-                "Votre prise en charge est ouverte",
-                "Le dossier de prise en charge de votre véhicule est maintenant ouvert chez Orient Auto Service. Il permet à notre équipe de suivre chaque étape de l’intervention et de centraliser les informations utiles.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_ORDRE_CREE,
                 prenom,
                 List.of(new Detail("Référence du dossier", numero), new Detail("Véhicule", immatriculation)),
-                "Les prochaines étapes",
-                "Notre équipe examine les éléments relevés à la réception. Les travaux envisagés et leur coût vous seront présentés pour validation avant leur réalisation.",
-                "Conservez la référence de votre dossier pour faciliter vos échanges avec l’atelier."
+                Map.of("prenom", nz(prenom), "numero", nz(numero), "immatriculation", nz(immatriculation)),
+                ""
         );
     }
 
     public String vehiculePret(String prenom, String numero, String immatriculation) {
-        return render(
-                "SUIVI DE VOTRE VÉHICULE",
-                "Votre véhicule est prêt",
-                "Les interventions prévues sont terminées. Votre véhicule peut désormais être récupéré auprès de votre atelier.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_VEHICULE_PRET,
                 prenom,
                 List.of(new Detail("Référence du dossier", numero), new Detail("Véhicule", immatriculation)),
-                "Avant votre déplacement",
-                "Nous vous invitons à contacter votre atelier pour confirmer ses horaires et organiser le retrait de votre véhicule.",
-                "Notre équipe reste disponible pour répondre à vos questions sur la restitution."
+                Map.of("prenom", nz(prenom), "numero", nz(numero), "immatriculation", nz(immatriculation)),
+                ""
         );
     }
 
     public String vehiculeRestitue(String prenom, String numero, String immatriculation, int garantieMois, String document) {
+        ClientEmailTemplateConfig tpl = resolveTemplate(ClientEmailTemplateDefaults.CODE_VEHICULE_RESTITUE);
+        Map<String, String> vars = Map.of(
+                "prenom", nz(prenom),
+                "numero", nz(numero),
+                "immatriculation", nz(immatriculation),
+                "garantieMois", String.valueOf(garantieMois),
+                "document", nz(document)
+        );
+        String footer = document == null && tpl.getFooterNote() != null && tpl.getFooterNote().contains("{document}")
+                ? "Conservez ce message avec vos documents d’entretien."
+                : ClientEmailTemplateDefaults.applyPlaceholders(tpl.getFooterNote(), vars);
+
         return render(
-                "LIVRAISON DE VOTRE VÉHICULE",
-                "Votre véhicule vous a été restitué",
-                "La restitution de votre véhicule a été enregistrée avec votre signature. Merci de votre confiance.",
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getEyebrow(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getIntro(), vars),
                 prenom,
                 List.of(new Detail("Référence du dossier", numero), new Detail("Véhicule", immatriculation),
                         new Detail("Garantie", garantieMois + " mois à compter de la restitution")),
-                "Conditions de garantie",
-                "Pour cette réparation, votre véhicule bénéficie de " + garantieMois + " mois de garantie à compter de ce jour. "
-                        + "Passé ce délai, OAS décline toute responsabilité concernant les travaux réalisés.",
-                document == null ? "Conservez ce message avec vos documents d’entretien."
-                        : "Votre " + document + " est jointe au format PDF. Conservez-la avec vos documents d’entretien."
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionBody(), vars),
+                footer,
+                ""
         );
     }
 
     public String facture(String prenom, String numero) {
-        return render(
-                "DOCUMENT DE FACTURATION",
-                "Votre facture est disponible",
-                "La facture correspondant à votre dossier est jointe à ce message. Elle récapitule les prestations et les montants associés.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_FACTURE,
                 prenom,
                 List.of(new Detail("Référence de la facture", numero)),
-                "Pour le règlement",
-                "Retrouvez les modalités de paiement et le suivi de votre dossier dans votre espace client. Si vous avez une question sur une ligne de la facture, votre atelier pourra vous apporter les précisions nécessaires.",
-                "La facture est jointe au format PDF. Nous vous conseillons de la conserver avec vos documents d’entretien."
+                Map.of("prenom", nz(prenom), "numero", nz(numero)),
+                ""
         );
     }
 
     public String proforma(String prenom, String numero, String informationComplementaire) {
-        String footer = "Le proforma est joint au format PDF et reste consultable dans votre espace client.";
-        if (hasText(informationComplementaire)) footer += " " + informationComplementaire;
+        ClientEmailTemplateConfig tpl = resolveTemplate(ClientEmailTemplateDefaults.CODE_PROFORMA);
+        Map<String, String> vars = Map.of("prenom", nz(prenom), "numero", nz(numero));
+        String footer = ClientEmailTemplateDefaults.applyPlaceholders(tpl.getFooterNote(), vars);
+        if (hasText(informationComplementaire)) {
+            footer = (footer.isBlank() ? "" : footer + " ") + informationComplementaire;
+        }
         return render(
-                "DOCUMENT À CONSULTER",
-                "Votre proposition de travaux est prête",
-                "Nous vous transmettons le proforma associé à votre véhicule. Ce document détaille les travaux envisagés et leur estimation afin que vous puissiez les examiner avant de prendre votre décision.",
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getEyebrow(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getIntro(), vars),
                 prenom,
                 List.of(new Detail("Référence du proforma", numero)),
-                "Votre validation",
-                "Consultez le document joint puis donnez votre accord depuis votre espace client. Les travaux prévus sur ce document restent soumis à votre validation.",
-                footer
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionBody(), vars),
+                footer,
+                ""
         );
     }
 
     public String proformaAvecDecision(String prenom, String numero, String acceptUrl, String rejectUrl) {
-        return render(
-                "DOCUMENT À CONSULTER",
-                "Votre proposition de travaux est prête",
-                "Nous vous transmettons le proforma associé à votre véhicule. Le document PDF joint détaille les travaux prévus et leur montant. Il s'agit d'une proposition en attente de votre décision.",
-                prenom,
-                List.of(new Detail("Référence du proforma", numero)),
-                "Votre décision",
-                "Après avoir consulté le document, indiquez si vous acceptez ou refusez cette proposition. Votre choix sera transmis à votre atelier.",
-                "Le proforma est joint à ce message. Les liens de décision sont valables pendant 7 jours.",
-                """
+        String actions = """
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 8px;border-collapse:collapse">
                   <tr>
                     <td bgcolor="#16803c" style="border-radius:6px;text-align:center">
@@ -103,120 +119,140 @@ public class ClientEmailTemplateService {
                     </td>
                   </tr>
                 </table>
-                """.replace("{{ACCEPT_URL}}", escape(acceptUrl)).replace("{{REJECT_URL}}", escape(rejectUrl))
+                """.replace("{{ACCEPT_URL}}", escape(acceptUrl)).replace("{{REJECT_URL}}", escape(rejectUrl));
+
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_PROFORMA_AVEC_DECISION,
+                prenom,
+                List.of(new Detail("Référence du proforma", numero)),
+                Map.of("prenom", nz(prenom), "numero", nz(numero)),
+                actions
         );
     }
 
     public String proformaDecisionConfirmee(String prenom, String numero, boolean accepted) {
         String decision = accepted ? "accepté" : "refusé";
-        return render(
-                "CONFIRMATION DE VOTRE DÉCISION",
-                "Votre choix a bien été enregistré",
-                "Nous vous confirmons que le proforma " + numero + " a été " + decision + " conformément à votre choix.",
+        String sectionTitre = accepted ? "Prochaine étape" : "Suite de votre demande";
+        String sectionTexte = accepted
+                ? "Votre atelier a été informé de votre accord et peut poursuivre le traitement de votre dossier."
+                : "Votre atelier a été informé de votre refus et pourra revenir vers vous si nécessaire.";
+        Map<String, String> vars = new HashMap<>();
+        vars.put("prenom", nz(prenom));
+        vars.put("numero", nz(numero));
+        vars.put("decision", decision);
+        vars.put("sectionTitre", sectionTitre);
+        vars.put("sectionTexte", sectionTexte);
+
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_PROFORMA_DECISION_CONFIRMEE,
                 prenom,
                 List.of(new Detail("Référence du proforma", numero), new Detail("Votre décision", accepted ? "Accepté" : "Refusé")),
-                accepted ? "Prochaine étape" : "Suite de votre demande",
-                accepted
-                        ? "Votre atelier a été informé de votre accord et peut poursuivre le traitement de votre dossier."
-                        : "Votre atelier a été informé de votre refus et pourra revenir vers vous si nécessaire.",
-                "Merci d'avoir répondu à la proposition d'Orient Auto Service."
+                vars,
+                ""
         );
     }
 
     public String factureDepuisProforma(String prenom, String numeroProforma, String numeroFacture) {
-        return render(
-                "DOCUMENT DE FACTURATION",
-                "Votre facture remplace le proforma",
-                "Le proforma a été converti en facture. Le document définitif est joint à ce message pour vos démarches et votre suivi.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_FACTURE_DEPUIS_PROFORMA,
                 prenom,
                 List.of(new Detail("Proforma", numeroProforma), new Detail("Facture", numeroFacture)),
-                "À retenir",
-                "Utilisez désormais la référence de facture pour toute question relative au règlement ou au suivi de ce dossier.",
-                "La facture est jointe au format PDF et disponible dans votre espace client."
+                Map.of("prenom", nz(prenom), "numeroProforma", nz(numeroProforma), "numeroFacture", nz(numeroFacture)),
+                ""
         );
     }
 
     public String devis(String prenom, String numero, String immatriculation) {
-        return render(
-                "DOCUMENT À CONSULTER",
-                "Votre devis prévisionnel est prêt",
-                "Vous trouverez en pièce jointe le devis prévisionnel préparé pour votre véhicule. Il vous permet de prendre connaissance de l’estimation avant la suite de la prise en charge.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_DEVIS,
                 prenom,
                 List.of(new Detail("Référence du devis", numero), new Detail("Véhicule", immatriculation)),
-                "Besoin d’une précision ?",
-                "Votre atelier peut vous expliquer le contenu du devis et répondre à vos questions avant toute décision.",
-                "Le devis est joint au format PDF. Pensez à le conserver pour vos échanges avec l’atelier."
+                Map.of("prenom", nz(prenom), "numero", nz(numero), "immatriculation", nz(immatriculation)),
+                ""
         );
     }
 
     public String diagnostic(String prenom, String immatriculation) {
-        return render(
-                "DOCUMENT DE SUIVI",
-                "Le diagnostic de votre véhicule est disponible",
-                "Le diagnostic réalisé dans le cadre de votre prise en charge est joint à ce message. Il rassemble les constats consignés par l’équipe technique.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_DIAGNOSTIC,
                 prenom,
                 List.of(new Detail("Véhicule", immatriculation)),
-                "Pour la suite",
-                "Prenez le temps de consulter le document. Votre atelier pourra vous présenter les constats et vous expliquer les interventions éventuellement recommandées.",
-                "Le diagnostic est joint au format PDF et peut être conservé avec le carnet d’entretien de votre véhicule."
+                Map.of("prenom", nz(prenom), "immatriculation", nz(immatriculation)),
+                ""
         );
     }
 
     public String ficheAtelier(String prenom, String numero, String immatriculation) {
-        return render(
-                "DOCUMENTS DE RÉCEPTION",
-                "Votre réception atelier est confirmée",
-                "La réception de votre véhicule a été enregistrée. Vous trouverez en pièces jointes la fiche atelier ainsi que les conditions générales de réparation acceptées lors de la réception.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_FICHE_ATELIER,
                 prenom,
                 List.of(new Detail("Référence de la fiche", numero), new Detail("Véhicule", immatriculation)),
-                "À conserver",
-                "Ces documents récapitulent les informations de réception et les conditions associées à la prise en charge. Gardez-les à portée de main pendant le suivi de votre véhicule.",
-                "Deux documents PDF sont joints : la fiche atelier et les conditions générales de réparation."
+                Map.of("prenom", nz(prenom), "numero", nz(numero), "immatriculation", nz(immatriculation)),
+                ""
         );
     }
 
     public String notification(String titre, String message) {
-        return render(
-                "INFORMATION CLIENT",
-                titre,
-                message,
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_NOTIFICATION,
                 null,
                 List.of(),
-                "Votre espace client",
-                "Retrouvez le suivi de votre véhicule et les informations liées à votre dossier dans votre espace client.",
-                "Vous recevez ce message au titre du suivi de votre relation avec Orient Auto Service."
+                Map.of("titre", nz(titre), "message", nz(message)),
+                ""
         );
     }
 
     public String bienvenue(String prenom) {
-        return render(
-                "BIENVENUE CHEZ OAS",
-                "Votre espace client est prêt",
-                "Votre compte Orient Auto Service a bien été créé. Vous pouvez désormais utiliser votre espace client pour retrouver vos véhicules, vos rendez-vous et les informations de suivi mises à votre disposition.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_BIENVENUE,
                 prenom,
                 List.of(),
-                "Un point de suivi centralisé",
-                "Vos documents et les principales étapes de prise en charge sont regroupés au même endroit pour vous permettre de suivre plus facilement l’entretien de votre véhicule.",
-                "Nous vous remercions de votre confiance et vous souhaitons la bienvenue chez Orient Auto Service."
+                Map.of("prenom", nz(prenom)),
+                ""
         );
     }
 
     public String nouvelleConnexion(String prenom, String adresseIp) {
-        return render(
-                "SÉCURITÉ DE VOTRE COMPTE",
-                "Une nouvelle connexion a été détectée",
-                "Une connexion à votre compte Orient Auto Service vient d’être enregistrée. Si vous en êtes à l’origine, aucune action n’est nécessaire.",
+        return renderConfigured(
+                ClientEmailTemplateDefaults.CODE_NOUVELLE_CONNEXION,
                 prenom,
                 List.of(new Detail("Adresse IP", adresseIp)),
-                "Vous ne reconnaissez pas cette connexion ?",
-                "Par précaution, modifiez votre mot de passe et contactez le support de votre atelier afin de sécuriser votre compte.",
-                "Ce message est envoyé automatiquement pour vous aider à garder le contrôle de votre compte."
+                Map.of("prenom", nz(prenom), "adresseIp", nz(adresseIp)),
+                ""
         );
     }
 
-    private String render(String eyebrow, String title, String intro, String prenom,
-                          List<Detail> details, String sectionTitle, String sectionBody, String footerNote) {
-        return render(eyebrow, title, intro, prenom, details, sectionTitle, sectionBody, footerNote, "");
+    public String renderSectionText(String code, Map<String, String> vars) {
+        ClientEmailTemplateConfig tpl = resolveTemplate(code);
+        return ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionBody(), vars);
+    }
+
+    private String renderConfigured(
+            String code,
+            String prenom,
+            List<Detail> details,
+            Map<String, String> vars,
+            String actionsBlock) {
+        ClientEmailTemplateConfig tpl = resolveTemplate(code);
+        return render(
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getEyebrow(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getIntro(), vars),
+                prenom,
+                details,
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionBody(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getFooterNote(), vars),
+                actionsBlock
+        );
+    }
+
+    private ClientEmailTemplateConfig resolveTemplate(String code) {
+        ClientEmailTemplateConfig fallback = ClientEmailTemplateDefaults.getDefault(code);
+        if (templateConfigRepository == null) {
+            return fallback;
+        }
+        return templateConfigRepository.findById(code).orElse(fallback);
     }
 
     private String render(String eyebrow, String title, String intro, String prenom,
@@ -303,6 +339,10 @@ public class ClientEmailTemplateService {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private static String nz(String value) {
+        return value == null ? "" : value;
     }
 
     private static String escape(String value) {
