@@ -124,11 +124,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
             throw new IllegalArgumentException("Le bon de sortie est créé depuis son OT et ne peut pas être pré-rattaché.");
         }
 
-        Agent agent = null;
-        try {
-            agent = authService.getAgentConnecte();
-        } catch (Exception ignored) {
-        }
+        Agent agent = authService.getAgentConnecte();
 
         OrdreReparation ordreReparation = null;
         if (request.getOrdreReparationId() != null) {

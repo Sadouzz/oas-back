@@ -14,11 +14,13 @@ import sn.oas.facturation.features.ordreTravail.data.entity.OrdreTravail;
 import sn.oas.facturation.features.ordreTravail.data.enums.StatutOrdreTravail;
 import sn.oas.facturation.features.ordreTravail.data.enums.TypeDocumentOt;
 import sn.oas.facturation.features.ordreTravail.dto.DocumentOrdreTravailRequestDto;
+import sn.oas.facturation.features.ordreTravail.dto.OrdreTravailRequest;
 import sn.oas.facturation.features.ordreTravail.dto.responses.DocumentOrdreTravailResponseDto;
 import sn.oas.facturation.features.ordreTravail.dto.responses.StepReparationResponseDto;
 import sn.oas.facturation.features.ordreTravail.dto.steps.StepReparationDto;
 import sn.oas.facturation.features.ordreTravail.repository.DocumentOrdreTravailRepository;
 import sn.oas.facturation.features.ordreTravail.repository.OrdreTravailRepository;
+import sn.oas.facturation.features.auth.service.AuthService;
 import sn.oas.facturation.features.technicien.repository.TechnicienRepository;
 
 import java.util.Collections;
@@ -55,6 +57,9 @@ class OrdreTravailDocumentTest {
     @Mock
     private sn.oas.facturation.features.bonDeLivraison.repository.BonDeLivraisonRepository bonDeLivraisonRepository;
 
+    @Mock
+    private AuthService authService;
+
     @InjectMocks
     private OrdreTravailServiceImpl service;
 
@@ -67,6 +72,15 @@ class OrdreTravailDocumentTest {
                 .numero("OT-2026-0001")
                 .statut(StatutOrdreTravail.REPARATION)
                 .build();
+    }
+
+    @Test
+    void creerMustPropagateAuthenticationFailureInsteadOfCreatingAnUnattributedWorkOrder() {
+        when(authService.getAgentConnecte()).thenThrow(new IllegalStateException("Agent introuvable"));
+
+        assertThrows(IllegalStateException.class, () -> service.creer(new OrdreTravailRequest()));
+
+        verify(ordreTravailRepository, never()).save(any());
     }
 
     @Test
