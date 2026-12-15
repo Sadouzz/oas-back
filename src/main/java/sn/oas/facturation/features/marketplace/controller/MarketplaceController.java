@@ -185,10 +185,16 @@ public class MarketplaceController {
     }
 
     @PutMapping("/{id}/valider")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
+    @Operation(summary = "Admin: valider une demande")
+    public ResponseEntity<DemandeProduitListResponse> validerDemande(@PathVariable Long id) {
+        return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "ACCEPTEE")));
+    }
+
     @PatchMapping("/demandes/{id}/accepter")
     @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
-    @Operation(summary = "Admin: valider / accepter une demande")
-    public ResponseEntity<DemandeProduitListResponse> validerDemande(@PathVariable Long id) {
+    @Operation(summary = "Admin: accepter une demande")
+    public ResponseEntity<DemandeProduitListResponse> accepterDemande(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "ACCEPTEE")));
     }
 

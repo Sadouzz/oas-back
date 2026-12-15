@@ -17,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,7 @@ import sn.oas.facturation.features.user.data.enums.Role;
 class MarketplaceAccessIntegrationTest {
 
     @Autowired MockMvc mockMvc;
+    @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping handlerMapping;
     @Autowired GarageRepository garageRepository;
     @Autowired ClientRepository clientRepository;
     @Autowired ProduitRepository produitRepository;
@@ -116,6 +119,16 @@ class MarketplaceAccessIntegrationTest {
                         .with(user(clientA.getUsername()).roles("CLIENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)));
+    }
+
+    @Test
+    void lesRoutesDacceptationSontEnregistreesSansMappingAmbigu() {
+        var registeredPaths = handlerMapping.getHandlerMethods().keySet().stream()
+                .flatMap(mapping -> mapping.getPatternValues().stream())
+                .collect(java.util.stream.Collectors.toSet());
+
+        org.junit.jupiter.api.Assertions.assertTrue(registeredPaths.contains("/api/marketplace/{id}/valider"));
+        org.junit.jupiter.api.Assertions.assertTrue(registeredPaths.contains("/api/marketplace/demandes/{id}/accepter"));
     }
 
     private Client client(String username, String matricule, String phone) {
