@@ -25,6 +25,7 @@ import java.util.List;
 public class NoteDePrixController {
 
     private final NoteDePrixService noteDePrixService;
+    private final sn.oas.facturation.features.recu.service.RecuService recuService;
 
     @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_CREATE')")
     @PostMapping
@@ -42,11 +43,21 @@ public class NoteDePrixController {
 
     @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_PAY')")
     @PostMapping("/{id}/paiements")
-    @Operation(summary = "Enregistrer un paiement total ou partiel d'une note de prix")
-    public ResponseEntity<PaiementNoteDePrixResponse> enregistrerPaiement(
-            @PathVariable Long id, @RequestBody PaiementNoteDePrixRequest request) {
+    @Operation(summary = "Enregistrer un versement sur le reçu du client de la note")
+    public ResponseEntity<sn.oas.facturation.features.recu.dto.RecuDetailResponse> enregistrerPaiement(
+            @PathVariable Long id, @RequestBody @Valid PaiementNoteDePrixRequest request) {
+        var note = noteDePrixService.getNoteDePrix(id);
+        var client = note.getClient();
+        if (client == null && note.getOrdreReparation() != null) client = note.getOrdreReparation().getClient();
+        if (client == null && note.getVehicule() != null) client = note.getVehicule().getClient();
+        if (client == null) {
+            throw new sn.oas.facturation.shared.exception.BadRequestException(
+                    "Rattachez la note à un client avant d’enregistrer un versement.");
+        }
         return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
-                .body(noteDePrixService.enregistrerPaiement(id, request));
+                .body(recuService.verserPourClient(client.getId(),
+                        new sn.oas.facturation.features.recu.dto.VersementClientRequest(
+                                request.montant(), request.modePaiement(), null)));
     }
 
     @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_READ')")
@@ -91,6 +102,16 @@ public class NoteDePrixController {
                 keyword, numero, immatriculation, clientId, clientNumero, clientMatricule, client,
                 statut, dateDebut, dateFin, ordreReparationId, page, size)
                 .map(NoteDePrixListResponse::from));
+    }
+
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_READ')")
+    @GetMapping(value = "/{id}/pdf", produces = "application/pdf")
+    public ResponseEntity<byte[]> genererPdf(@PathVariable Long id,
+            @RequestParam(required = false) String layoutKey) {
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(noteDePrixService.genererPdf(id, layoutKey));
     }
 
     @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_DELETE')")

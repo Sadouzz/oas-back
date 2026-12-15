@@ -55,6 +55,13 @@ public class RecuController {
         return ResponseEntity.ok(recuService.ouvrirRecu(clientId));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_CREATE') and @garageAccess.allowed('PAYMENT_RECEIPT_PAY')")
+    @PostMapping("/client/{clientId}/versements")
+    public ResponseEntity<RecuDetailResponse> verserPourClient(
+            @PathVariable Long clientId, @Valid @RequestBody VersementClientRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(recuService.verserPourClient(clientId, request));
+    }
+
     @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Afficher un reçu : documents, totaux et versements")

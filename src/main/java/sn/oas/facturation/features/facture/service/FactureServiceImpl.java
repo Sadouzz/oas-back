@@ -69,6 +69,7 @@ import java.util.List;
 @Slf4j
 public class FactureServiceImpl implements FactureService {
 
+    private final sn.oas.facturation.features.recu.service.RecuService recuService;
     private final FactureRepository factureRepository;
     private final ProformaRepository proformaRepository;
     private final OrdreReparationRepository ordreReparationRepository;
@@ -286,6 +287,9 @@ public class FactureServiceImpl implements FactureService {
             );
         }
 
+        if (facture.getClient() != null && facture.getResteAPayer() != null && facture.getResteAPayer().signum() > 0) {
+            recuService.integrerNouveauDocument(facture.getClient().getId());
+        }
         return facture;
     }
 
@@ -472,6 +476,9 @@ public class FactureServiceImpl implements FactureService {
             );
         }
 
+        if (facture.getClient() != null && facture.getResteAPayer() != null && facture.getResteAPayer().signum() > 0) {
+            recuService.integrerNouveauDocument(facture.getClient().getId());
+        }
         return facture;
     }
 

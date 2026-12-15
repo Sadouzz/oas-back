@@ -79,6 +79,24 @@ public class PortefeuilleClientService {
         return lire(clientId);
     }
 
+    @Transactional(readOnly = true)
+    public BigDecimal soldeDisponible(Long clientId) {
+        return portefeuilleRepository.findByClientIdAndGarageId(clientId, garageCourantObligatoire().getId())
+                .map(PortefeuilleClient::getSolde).orElse(BigDecimal.ZERO);
+    }
+
+    @Transactional
+    public void recrediterNoteAnnulee(NoteDePrix note, BigDecimal montant) {
+        Client client = clientPourNote(note);
+        PortefeuilleClient portefeuille = getOrCreateForUpdate(client, note.getGarage());
+        portefeuille.setSolde(portefeuille.getSolde().add(montant));
+        mouvementRepository.save(MouvementPortefeuilleClient.builder()
+                .portefeuille(portefeuille).type(TypeMouvementPortefeuille.ANNULATION_PAIEMENT)
+                .montant(montant).modePaiement(MODE_PAIEMENT)
+                .commentaire("Annulation d’un règlement de la note " + note.getNumero())
+                .acteurId(getActeurConnecteId()).noteDePrix(note).build());
+    }
+
     @Transactional
     public void debiterPourFacture(Facture facture, RecuFacture recu, BigDecimal montant) {
         if (facture == null || facture.getClient() == null || facture.getGarage() == null) {

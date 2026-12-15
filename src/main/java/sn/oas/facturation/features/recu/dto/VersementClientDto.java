@@ -14,6 +14,7 @@ public record VersementClientDto(
         BigDecimal montant,
         String modePaiement,
         String remarque,
+        LocalDateTime dateAnnulation,
         List<Imputation> imputations
 ) {
 
@@ -39,6 +40,6 @@ public record VersementClientDto(
 
     public static VersementClientDto from(VersementClient v) {
         return new VersementClientDto(v.getId(), v.getDateVersement(), v.getMontant(), v.getModePaiement(),
-                v.getRemarque(), v.getLignes().stream().map(Imputation::from).toList());
+                v.getRemarque(), v.getDateAnnulation(), v.getLignes().stream().map(Imputation::from).toList());
     }
 }

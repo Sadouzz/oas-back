@@ -14,6 +14,7 @@ import java.util.Optional;
 @Repository
 public interface RecuRepository extends JpaRepository<Recu, Long>, JpaSpecificationExecutor<Recu> {
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Recu> findFirstByClientIdAndDateFinIsNullOrderByIdDesc(Long clientId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -8,7 +8,11 @@ import sn.oas.facturation.features.recu.dto.VersementClientRequest;
 public interface RecuService {
 
     /** Ouvre le reçu en cours du client, ou le met à jour s'il existe déjà. */
+    void integrerNouveauDocument(Long clientId);
+
     RecuDetailResponse ouvrirRecu(Long clientId);
+
+    RecuDetailResponse verserPourClient(Long clientId, VersementClientRequest request);
 
     RecuDetailResponse getRecu(Long id);
 

@@ -129,7 +129,7 @@ final class RecuPdf {
         for (VersementClientDto v : versements) {
             cellule(table, date(v.dateVersement(), DATE_HEURE), Element.ALIGN_CENTER);
             cellule(table, montant(v.montant()), Element.ALIGN_RIGHT);
-            cellule(table, texte(v.modePaiement()), Element.ALIGN_CENTER);
+            cellule(table, v.dateAnnulation() == null ? texte(v.modePaiement()) : "Annulé", Element.ALIGN_CENTER);
             String imputations = v.imputations() == null ? "" : v.imputations().stream()
                     .map(i -> (i.type() == TypeDocumentRecu.FACTURE ? "Facture " : "Note de prix ")
                             + texte(i.numeroDocument())

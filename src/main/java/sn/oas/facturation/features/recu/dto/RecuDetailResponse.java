@@ -24,6 +24,7 @@ public record RecuDetailResponse(
         BigDecimal montant,
         BigDecimal montantPaye,
         BigDecimal resteAPayer,
+        BigDecimal avanceDisponible,
         List<VersementClientDto> versements
 ) {
 }

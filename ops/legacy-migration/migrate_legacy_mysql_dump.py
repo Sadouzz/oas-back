@@ -764,6 +764,84 @@ def _duplicates(rows: list[dict[str, Any]], column: str) -> int:
     return sum(count - 1 for count in values.values() if count > 1)
 
 
+def _client_duplicate_report(rows: list[dict[str, Any]], source_name: str) -> dict[str, Any]:
+    """Describe source client collisions without deciding that records are the same person."""
+    fields = (
+        ("numCl", "identifiant_source_duplique", False),
+        ("codeCl", "code_client_duplique", True),
+        ("telCl", "telephone_partage", False),
+        ("emailCl", "email_partage", False),
+    )
+    groups: list[dict[str, Any]] = []
+    involved_ids: set[str] = set()
+    group_counts: dict[str, int] = {}
+    repeated_occurrences: dict[str, int] = {}
+
+    for column, kind, ignore_dash in fields:
+        values: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+        for row_index, row in enumerate(rows, start=1):
+            raw_value = _text(row.get(column))
+            if raw_value is None or (ignore_dash and raw_value == "-"):
+                continue
+            normalized = raw_value.casefold()
+            values.setdefault(normalized, []).append((row_index, row))
+
+        duplicate_values = [(value, entries) for value, entries in values.items() if len(entries) > 1]
+        group_counts[kind] = len(duplicate_values)
+        repeated_occurrences[kind] = sum(len(entries) - 1 for _, entries in duplicate_values)
+
+        for normalized, entries in sorted(duplicate_values, key=lambda item: item[0]):
+            clients = []
+            for row_index, row in entries:
+                source_id = _text(row.get("numCl"))
+                if source_id is not None:
+                    involved_ids.add(source_id)
+                clients.append({
+                    "ligne_source": row_index,
+                    "id_source": source_id,
+                    "nom": _text(row.get("nomCl")),
+                    "code_client": _text(row.get("codeCl")),
+                    "telephone": _text(row.get("telCl")),
+                    "email": _text(row.get("emailCl")),
+                })
+            groups.append({
+                "type": kind,
+                "champ_source": column,
+                "valeur_normalisee": normalized,
+                "ids_source": sorted(
+                    (_text(row.get("numCl")) for _, row in entries),
+                    key=lambda value: (value is None, value or ""),
+                ),
+                "clients": clients,
+            })
+
+    return {
+        "titre": "Rapport final des clients candidats au doublon",
+        "genere_le_utc": datetime.now(timezone.utc).isoformat(),
+        "source": {"fichier": source_name, "table": "client", "lignes": len(rows)},
+        "methode": {
+            "normalisation": "suppression des espaces en début/fin et comparaison sans distinction majuscules/minuscules",
+            "champs_examines": [column for column, _, _ in fields],
+            "code_client_vide": "la valeur '-' est ignorée, conformément au mapping de migration",
+            "interpretation": "une valeur répétée crée un groupe candidat ; elle ne prouve pas à elle seule que les clients sont la même personne",
+            "action_automatique": "aucune fusion, suppression ou modification de client",
+        },
+        "synthese": {
+            "clients_source": len(rows),
+            "clients_candidats_distincts": len(involved_ids),
+            "groupes_par_type": group_counts,
+            "occurrences_en_trop_par_type": repeated_occurrences,
+            "groupes_total": len(groups),
+        },
+        "groupes": groups,
+        "limites": [
+            "Les coordonnées partagées peuvent appartenir à plusieurs membres d'une famille ou d'une entreprise.",
+            "Les noms et véhicules ne sont pas utilisés pour fusionner ou confirmer une identité.",
+            "Le rapport décrit les collisions présentes dans la table client du dump ; il ne compare pas ces clients aux comptes déjà présents dans OAS.",
+        ],
+    }
+
+
 def _replace_duplicate_client_contacts(cursor: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Reserve every original value before allocating replacements."""
     cursor.execute("SELECT email, phone FROM users")
@@ -1698,6 +1776,8 @@ def main() -> int:
     mode.add_argument("--check-target", action="store_true", help="Vérifie le schéma cible des cinq tables en lecture seule.")
     mode.add_argument("--scope-report", action="store_true", help="État de couverture de chaque table, hors ligne.")
     mode.add_argument("--inventory", action="store_true", help="Inventorie toutes les tables, colonnes et lignes source sans connexion à PostgreSQL.")
+    mode.add_argument("--client-duplicate-report", action="store_true",
+                      help="Produit le rapport JSON des clients candidats au doublon, hors ligne.")
     parser.add_argument("--postgres-dsn", default=os.getenv("OAS_PG_DSN"), help="DSN PostgreSQL (ou variable OAS_PG_DSN).")
     parser.add_argument("--garage-id", type=int, help="Garage cible des pièces et fournisseurs; obligatoire avec --apply.")
     parser.add_argument("--category-map", type=Path, help="JSON facultatif pour les types de pièces legacy; les catégories se rapprochent par nom exact.")
@@ -1713,6 +1793,10 @@ def main() -> int:
             _inventory_dump(args.dump)
             return 0
         tables = read_legacy_dump(args.dump)
+        if args.client_duplicate_report:
+            report = _client_duplicate_report(tables["client"], args.dump.name)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0
         if args.stage and not args.vehicle_report:
             _run_reference_stage(args, tables)
             return 0

@@ -119,6 +119,7 @@ public class WebSecurityConfig {
                         .hasRole("CLIENT")
                         .requestMatchers("/api/ordres-reparation/me")
                         .hasRole("CLIENT")
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/document-shares/verification").permitAll()
                         .requestMatchers("/api/proformas/email-decision/**")
                         .permitAll()
                         .requestMatchers("/api/factures/me", "/api/factures/me/**",

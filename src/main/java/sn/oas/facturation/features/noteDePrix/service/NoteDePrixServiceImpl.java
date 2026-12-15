@@ -57,6 +57,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class NoteDePrixServiceImpl implements NoteDePrixService {
 
+    private final sn.oas.facturation.features.recu.service.RecuService recuService;
+    private final sn.oas.facturation.features.recu.repository.VersementClientRepository versementsRecu;
     private final NoteDePrixRepository noteDePrixRepository;
     private final OrdreReparationRepository ordreReparationRepository;
     private final PDPRepository pdpRepository;
@@ -252,6 +254,9 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
                         .garage(saved.getGarage())
                         .build());
             }
+        }
+        if (saved.getClient() != null && saved.getResteAPayer() != null && saved.getResteAPayer().signum() > 0) {
+            recuService.integrerNouveauDocument(saved.getClient().getId());
         }
         return saved;
     }
@@ -467,10 +472,14 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     @Override
     @Transactional(readOnly = true)
     public List<PaiementNoteDePrixResponse> getPaiements(Long id) {
-        noteDePrixRepository.findById(id).map(GarageAccess::inCurrentGarage)
-                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Note de prix non trouvée avec l'id : " + id));
-        return paiementNoteDePrixRepository.findByNoteDePrixIdOrderByDatePaiementDescIdDesc(id).stream()
-                .map(PaiementNoteDePrixResponse::from).toList();
+        NoteDePrix note = getNoteDePrix(id);
+        var historique = paiementNoteDePrixRepository.findByNoteDePrixIdOrderByDatePaiementDescIdDesc(id).stream()
+                .map(PaiementNoteDePrixResponse::from);
+        var imputations = note.getGarage() == null ? java.util.stream.Stream.<PaiementNoteDePrixResponse>empty()
+                : versementsRecu.paiementsNote(id, note.getGarage().getId()).stream();
+        return java.util.stream.Stream.concat(historique, imputations)
+                .sorted(java.util.Comparator.comparing(PaiementNoteDePrixResponse::datePaiement).reversed())
+                .toList();
     }
 
     @Override
@@ -487,6 +496,12 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
         }
         note.setDateValidation(java.time.LocalDateTime.now());
         return noteDePrixRepository.save(note);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] genererPdf(Long id, String layoutKey) {
+        return NoteDePrixPdf.generer(getNoteDePrix(id), layoutKey);
     }
 
     @Override

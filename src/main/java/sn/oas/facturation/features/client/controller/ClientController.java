@@ -44,6 +44,7 @@ public class ClientController {
     private final ClientService clientService;
     private final AuthService authService;
     private final CompteClientService compteClientService;
+    private final sn.oas.facturation.features.recu.service.RecuService recuService;
     private final PortefeuilleClientService portefeuilleClientService;
 
     @GetMapping
@@ -203,10 +204,17 @@ public class ClientController {
 
     @PostMapping("/{id}/portefeuille-prepaye/alimentations")
     @org.springframework.security.access.prepost.PreAuthorize("@garageAccess.allowed('CUSTOMER_WALLET_FUND')")
-    @Operation(summary = "Enregistrer un versement sur le solde prépayé d'un client")
+    @Operation(summary = "Enregistrer un encaissement sur le reçu du client")
     public ResponseEntity<PortefeuilleClientResponse> alimenterPortefeuille(@PathVariable Long id,
             @RequestBody @Valid AlimentationPortefeuilleRequest request) {
-        return ResponseEntity.ok(portefeuilleClientService.alimenter(id, request));
+        String mode = request.modePaiement() == null || request.modePaiement().isBlank() ? "ESPECE"
+                : request.modePaiement().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("ESPECE", "CHEQUE", "VIREMENT", "CARTE", "AUTRE").contains(mode)) {
+            throw new sn.oas.facturation.shared.exception.BadRequestException("Mode de versement invalide.");
+        }
+        recuService.verserPourClient(id, new sn.oas.facturation.features.recu.dto.VersementClientRequest(
+                request.montant(), mode, request.commentaire()));
+        return ResponseEntity.ok(portefeuilleClientService.lire(id));
     }
 
     @GetMapping("/{id}/compte-financier")
