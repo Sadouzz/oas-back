@@ -248,6 +248,51 @@ class RecuServiceImplTest {
     }
 
     @Test
+    void reutiliseUneAvancePartiellementSurPlusieursDocumentsSansCreerUnSecondVersement() {
+        service.enregistrerVersement(117L, new VersementClientRequest(new BigDecimal("300000"), null, "avance"));
+        assertEquals(new BigDecimal("167929"), recuEnCours.avanceDisponible());
+
+        NoteDePrix nouvelleNote = NoteDePrix.builder().numero("NP-2")
+                .montantTotal(new BigDecimal("200000")).montantPaye(BigDecimal.ZERO)
+                .resteAPayer(new BigDecimal("200000"))
+                .dateCreation(LocalDateTime.parse("2026-12-01T10:00")).build();
+        nouvelleNote.setId(7801L);
+        when(noteDePrixRepository.findByIdForPaiement(7801L)).thenReturn(Optional.of(nouvelleNote));
+        when(recuRepository.findFirstByClientIdAndDateFinIsNullOrderByIdDesc(1667L))
+                .thenReturn(Optional.of(recuEnCours));
+        when(noteDePrixRepository.findNotesImpayeesByClientId(1667L)).thenReturn(List.of(nouvelleNote));
+
+        service.integrerNouveauDocument(1667L);
+
+        assertEquals(new BigDecimal("167929"), nouvelleNote.getMontantPaye());
+        assertEquals(new BigDecimal("32071"), nouvelleNote.getResteAPayer());
+        assertEquals(StatutPaiement.PARTIEL, nouvelleNote.getStatutPaiement());
+        assertEquals(BigDecimal.ZERO, recuEnCours.avanceDisponible());
+        assertTrue(recuEnCours.isEnCours());
+        assertEquals(new BigDecimal("300000"), recuEnCours.getMontantPaye());
+        assertEquals(new BigDecimal("332071"), recuEnCours.getMontant());
+        assertEquals(1, recuEnCours.getVersements().size());
+        assertEquals(4, recuEnCours.getVersements().get(0).getLignes().size());
+        verify(versementClientRepository, times(1)).save(any(VersementClient.class));
+    }
+
+    @Test
+    void avanceSansDocumentResteEnCoursEtNePeutPasEtreValidee() {
+        ancienneFacture.setResteAPayer(BigDecimal.ZERO);
+        recenteFacture.setResteAPayer(BigDecimal.ZERO);
+        note.setResteAPayer(BigDecimal.ZERO);
+
+        RecuDetailResponse recu = service.enregistrerVersement(117L,
+                new VersementClientRequest(new BigDecimal("500000"), null, null));
+
+        assertTrue(recu.enCours());
+        assertEquals(new BigDecimal("500000"), recu.avanceDisponible());
+        assertEquals(BigDecimal.ZERO, recu.resteAPayer());
+        assertThrows(BadRequestException.class, () -> service.valider(117L));
+        verify(recuRepository, never()).save(argThat(saved -> saved.isValide()));
+    }
+
+    @Test
     void utiliseLePortefeuilleHistoriqueSansCreerDExcédent() {
         when(recuRepository.findFirstByClientIdAndDateFinIsNullOrderByIdDesc(1667L))
                 .thenReturn(Optional.of(recuEnCours));
