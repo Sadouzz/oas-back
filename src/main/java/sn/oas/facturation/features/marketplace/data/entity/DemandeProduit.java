@@ -5,10 +5,12 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import sn.oas.facturation.features.marketplace.data.enums.StatutDemandeProduit;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.garage.data.entity.Garage;
+import sn.oas.facturation.features.marketplace.data.enums.StatutDemandeProduit;
 import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
@@ -47,6 +49,8 @@ public class DemandeProduit {
     @Column(length = 4000)
     private String message;
 
+    @Enumerated(EnumType.ORDINAL)
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(nullable = false)
     @Builder.Default
     private StatutDemandeProduit statut = StatutDemandeProduit.EN_ATTENTE;

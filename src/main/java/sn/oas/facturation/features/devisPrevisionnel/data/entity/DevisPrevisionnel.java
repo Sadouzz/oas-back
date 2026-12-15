@@ -1,8 +1,10 @@
 package sn.oas.facturation.features.devisPrevisionnel.data.entity;
 
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.FilterDef;
 import org.hibernate.annotations.ParamDef;
+import org.hibernate.type.SqlTypes;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -77,6 +79,10 @@ public class DevisPrevisionnel implements TenantAware {
     @JoinColumn(name = "client_id", nullable = false)
     private Client client;
 
+    // PostgreSQL stores the ordinal as SMALLINT; keep that JDBC type explicit so
+    // the H2 PostgreSQL-mode test schema does not emit the unsupported TINYINT.
+    @Enumerated(EnumType.ORDINAL)
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(nullable = false)
     @Builder.Default
     private StatutFacturation statut = StatutFacturation.EN_ATTENTE;
