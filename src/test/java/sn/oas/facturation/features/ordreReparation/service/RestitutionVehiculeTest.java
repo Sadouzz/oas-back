@@ -87,6 +87,37 @@ class RestitutionVehiculeTest {
     }
 
     @Test
+    void restitutionRejoueeEstRefuseeSansSecondEnregistrement() {
+        OrdreReparation ordre = OrdreReparation.builder().id(14L)
+                .statut(StatutOrdreReparation.PRET_A_LIVRER)
+                .dateRestitution(java.time.LocalDateTime.now())
+                .ficheAtelier(FicheAtelier.builder().build()).build();
+        when(ordreRepository.findByIdForRestitution(14L)).thenReturn(Optional.of(ordre));
+        autoriserLivraison(14L);
+
+        assertThrows(IllegalArgumentException.class, () -> service.restituerVehicule(14L, SIGNATURE, 1));
+
+        verify(ordreRepository, never()).save(any());
+        verify(ficheRepository, never()).save(any());
+    }
+
+    @Test
+    void dureeDeGarantieHorsBornesEstRefuseeAvantModification() {
+        OrdreReparation ordre = OrdreReparation.builder().id(15L)
+                .statut(StatutOrdreReparation.PRET_A_LIVRER)
+                .ficheAtelier(FicheAtelier.builder().build()).build();
+        when(ordreRepository.findByIdForRestitution(15L)).thenReturn(Optional.of(ordre));
+        autoriserLivraison(15L);
+
+        assertThrows(IllegalArgumentException.class, () -> service.restituerVehicule(15L, SIGNATURE, 121));
+
+        assertNull(ordre.getDateRestitution());
+        assertNull(ordre.getSignatureRestitutionBase64());
+        verify(ordreRepository, never()).save(any());
+        verify(ficheRepository, never()).save(any());
+    }
+
+    @Test
     void livraisonGeneriqueRefuseePourUneFicheAtelier() {
         OrdreReparation ordre = OrdreReparation.builder().id(3L)
                 .statut(StatutOrdreReparation.PRET_A_LIVRER).ficheAtelier(FicheAtelier.builder().build()).build();

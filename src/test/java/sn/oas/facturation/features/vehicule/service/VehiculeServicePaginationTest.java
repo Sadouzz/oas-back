@@ -72,4 +72,43 @@ class VehiculeServicePaginationTest {
                 Vehicule.builder().immatriculation("DK-5678-AA").modele("Corsa")
                         .marque("Opel").kilometrage(12000.0).actif(true).build()));
     }
+
+    @Test void creationNormaliseImmatriculationEtRefuseLesDoublonsSansPersister() {
+        when(vehiculeRepository.existsByImmatriculationIgnoreCase("DK-1234-AA")).thenReturn(true);
+        VehiculeRequest request = new VehiculeRequest(" dk-1234-aa ", 2020, "Corsa", "Opel", 12000.0, null, 5L);
+
+        assertThrows(sn.oas.facturation.shared.exception.ResourceAlreadyExistsException.class,
+                () -> service.createVehicule(request));
+
+        verify(vehiculeRepository).existsByImmatriculationIgnoreCase("DK-1234-AA");
+        verify(vehiculeRepository, never()).save(any());
+        verifyNoInteractions(clientRepository);
+    }
+
+    @Test void miseAJourNePermetPasUnChangementDirectDeProprietaire() {
+        Client proprietaire = Client.builder().id(5L).build();
+        Vehicule vehicule = Vehicule.builder().immatriculation("DK-1234-AA")
+                .modele("Corsa").marque("Opel").kilometrage(12000.0).actif(true)
+                .client(proprietaire).build();
+        when(vehiculeRepository.findById(9L)).thenReturn(java.util.Optional.of(vehicule));
+        VehiculeRequest request = new VehiculeRequest("DK-1234-AA", 2020, "Corsa", "Opel", 12000.0, null, 6L);
+
+        assertThrows(sn.oas.facturation.shared.exception.BadRequestException.class,
+                () -> service.updateVehicule(9L, request));
+
+        assertEquals(5L, vehicule.getClient().getId());
+        verify(vehiculeRepository, never()).save(any());
+    }
+
+    @Test void archiveRefuseUnVehiculeQuiAppartientAUnAutreClient() {
+        Vehicule vehicule = Vehicule.builder().immatriculation("DK-1234-AA")
+                .actif(true).client(Client.builder().id(5L).build()).build();
+        when(vehiculeRepository.findById(9L)).thenReturn(java.util.Optional.of(vehicule));
+
+        assertThrows(sn.oas.facturation.shared.exception.BadRequestException.class,
+                () -> service.archiveVehiculeByClient(9L, 6L));
+
+        assertFalse(vehicule.isArchiveParClient());
+        verify(vehiculeRepository, never()).save(any());
+    }
 }
