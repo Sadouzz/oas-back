@@ -22,7 +22,7 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Exécuter la suite complète
-        run: ./mvnw test
+        run: ./mvnw verify
 
   build-and-push:
     name: Build & Push Docker Image

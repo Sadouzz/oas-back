@@ -25,7 +25,14 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Exécuter tous les tests
-        run: ./mvnw test
+        run: ./mvnw verify
+      - name: Publier le rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco-report
+          path: target/site/jacoco/
+          if-no-files-found: ignore
       - name: Conserver les rapports de tests en cas d’échec
         if: failure()
         uses: actions/upload-artifact@v4
