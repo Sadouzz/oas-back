@@ -32,6 +32,8 @@ public interface RecuService {
 
     Page<RecuListItemResponse> getRecusPayes(String numeroRecu, String numeroClient, int page, int size);
 
+    Page<RecuListItemResponse> getHistorique(String numeroRecu, String numeroClient, int page, int size);
+
     /** Valide un reçu payé. */
     RecuDetailResponse valider(Long id);
 

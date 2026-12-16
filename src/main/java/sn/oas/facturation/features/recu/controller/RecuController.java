@@ -48,6 +48,17 @@ public class RecuController {
         return ResponseEntity.ok(recuService.getRecusPayes(numeroRecu, numeroClient, page, size));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_READ')")
+    @GetMapping("/historique")
+    @Operation(summary = "Lister tous les reçus, en cours et payés")
+    public ResponseEntity<Page<RecuListItemResponse>> getHistorique(
+            @RequestParam(required = false) String numeroRecu,
+            @RequestParam(required = false) String numeroClient,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(recuService.getHistorique(numeroRecu, numeroClient, page, size));
+    }
+
     @PreAuthorize("@garageAccess.allowed('PAYMENT_RECEIPT_CREATE')")
     @PostMapping("/client/{clientId}")
     @Operation(summary = "Ouvrir le reçu en cours d'un client, ou le mettre à jour s'il existe déjà")

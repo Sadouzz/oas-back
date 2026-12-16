@@ -64,9 +64,22 @@ class AvoirTvaAcheteeServiceImplTest {
     }
 
     @Test
+    void accepteAvoirSansDesignation() {
+        when(repository.save(any(AvoirTvaAchetee.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AvoirTvaAchetee sansDesignation = service.create(new AvoirTvaAcheteeRequest(
+                null, LocalDate.of(2026, 11, 15), new BigDecimal("1500")));
+        AvoirTvaAchetee designationVide = service.create(new AvoirTvaAcheteeRequest(
+                "   ", LocalDate.of(2026, 11, 15), new BigDecimal("1500")));
+
+        assertNull(sansDesignation.getDesignation());
+        assertNull(designationVide.getDesignation());
+    }
+
+    @Test
     void rejetteDonneesInvalidesOuIdInconnu() {
         assertThrows(BadRequestException.class, () ->
-                service.create(new AvoirTvaAcheteeRequest("", LocalDate.now(), BigDecimal.TEN)));
+                service.create(new AvoirTvaAcheteeRequest("", null, BigDecimal.TEN)));
         assertThrows(BadRequestException.class, () ->
                 service.create(new AvoirTvaAcheteeRequest("Avoir", LocalDate.now(), new BigDecimal("-5"))));
 

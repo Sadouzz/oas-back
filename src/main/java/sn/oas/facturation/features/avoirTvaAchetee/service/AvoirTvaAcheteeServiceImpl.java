@@ -36,9 +36,6 @@ public class AvoirTvaAcheteeServiceImpl implements AvoirTvaAcheteeService {
         if (request == null) {
             throw new BadRequestException("Les informations de l'avoir TVA achetée sont obligatoires.");
         }
-        if (request.designation() == null || request.designation().isBlank()) {
-            throw new BadRequestException("La désignation est obligatoire.");
-        }
         if (request.dateOperation() == null) {
             throw new BadRequestException("La date est obligatoire.");
         }
@@ -47,7 +44,8 @@ public class AvoirTvaAcheteeServiceImpl implements AvoirTvaAcheteeService {
         }
 
         AvoirTvaAchetee entity = AvoirTvaAchetee.builder()
-                .designation(request.designation().trim())
+                .designation(request.designation() == null || request.designation().isBlank()
+                        ? null : request.designation().trim())
                 .dateOperation(request.dateOperation())
                 .montantTva(request.montantTva().setScale(2, RoundingMode.HALF_UP))
                 .agent(resolveCurrentAgent())

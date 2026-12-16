@@ -344,6 +344,26 @@ class RecuServiceImplTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void historiqueRetourneLesReçusPayesEtEnCoursAvecLeursMontants() {
+        recuEnCours.setMontantPaye(new BigDecimal("1000"));
+        Recu paye = Recu.builder().id(116L).numero("RE-116").client(client)
+                .dateDebut(LocalDateTime.parse("2026-11-01T10:00"))
+                .dateFin(LocalDateTime.parse("2026-11-02T10:00"))
+                .montant(new BigDecimal("500")).montantPaye(new BigDecimal("500")).build();
+        when(recuRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(recuEnCours, paye)));
+
+        var page = service.getHistorique("RE", "CL-0042", 0, 10);
+
+        assertEquals(2, page.getContent().size());
+        assertNull(page.getContent().get(0).dateFin());
+        assertEquals(new BigDecimal("133071"), page.getContent().get(0).montant());
+        assertNotNull(page.getContent().get(1).dateFin());
+        assertEquals(new BigDecimal("500"), page.getContent().get(1).montant());
+    }
+
+    @Test
     void annuleUnVersementEtRemetLesDocumentsAPayer() {
         service.enregistrerVersement(117L, new VersementClientRequest(new BigDecimal("131876"), null, null));
         Long versementId = recuEnCours.getVersements().get(0).getId();

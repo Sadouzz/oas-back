@@ -501,7 +501,7 @@ public class NoteDePrixServiceImpl implements NoteDePrixService {
     @Override
     @Transactional(readOnly = true)
     public byte[] genererPdf(Long id, String layoutKey) {
-        return NoteDePrixPdf.generer(getNoteDePrix(id), layoutKey);
+        return NoteDePrixPdfService.render(getNoteDePrix(id), layoutKey);
     }
 
     @Override

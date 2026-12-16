@@ -113,18 +113,27 @@ public class RecuServiceImpl implements RecuService {
     @Transactional(readOnly = true)
     public Page<RecuListItemResponse> getRecusEnCours(String numeroRecu, String numeroClient, int page, int size) {
         // Le total d'un reçu en cours suit les documents restant dus.
-        return rechercher(true, numeroRecu, numeroClient, page, size).map(r -> {
-            RecuListItemResponse item = RecuListItemResponse.from(r);
-            BigDecimal montant = r.getMontantPaye().add(resteClient(r.getClient().getId()));
-            return new RecuListItemResponse(item.id(), item.numeroRecu(), item.clientId(), item.numeroClient(), item.nomClient(),
-                    item.dateDebut(), item.dateFin(), montant, item.montantPaye(), item.valide());
-        });
+        return rechercher(true, numeroRecu, numeroClient, page, size).map(this::ligneEnCours);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<RecuListItemResponse> getRecusPayes(String numeroRecu, String numeroClient, int page, int size) {
         return rechercher(false, numeroRecu, numeroClient, page, size).map(RecuListItemResponse::from);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<RecuListItemResponse> getHistorique(String numeroRecu, String numeroClient, int page, int size) {
+        return rechercher(null, numeroRecu, numeroClient, page, size)
+                .map(r -> r.isEnCours() ? ligneEnCours(r) : RecuListItemResponse.from(r));
+    }
+
+    private RecuListItemResponse ligneEnCours(Recu r) {
+        RecuListItemResponse item = RecuListItemResponse.from(r);
+        BigDecimal montant = r.getMontantPaye().add(resteClient(r.getClient().getId()));
+        return new RecuListItemResponse(item.id(), item.numeroRecu(), item.clientId(), item.numeroClient(), item.nomClient(),
+                item.dateDebut(), item.dateFin(), montant, item.montantPaye(), item.valide());
     }
 
     @Override
@@ -585,8 +594,8 @@ note.setResteAPayer(resteActuel.add(part));
                 recu.getVersements().stream().map(VersementClientDto::from).toList());
     }
 
-    private Page<Recu> rechercher(boolean enCours, String numeroRecu, String numeroClient, int page, int size) {
-        Specification<Recu> spec = (root, query, cb) -> enCours
+    private Page<Recu> rechercher(Boolean enCours, String numeroRecu, String numeroClient, int page, int size) {
+        Specification<Recu> spec = (root, query, cb) -> enCours == null ? cb.conjunction() : enCours
                 ? cb.isNull(root.get("dateFin"))
                 : cb.isNotNull(root.get("dateFin"));
         if (numeroRecu != null && !numeroRecu.isBlank()) {
@@ -601,8 +610,9 @@ note.setResteAPayer(resteActuel.add(part));
                     cb.like(cb.lower(root.get("client").get("matricule")), motif),
                     cb.like(cb.lower(root.get("client").get("codeClient")), motif)));
         }
+        Sort tri = enCours == null ? Sort.by(Sort.Direction.DESC, "dateDebut", "id") : Sort.by(Sort.Direction.DESC, "id");
         return recuRepository.findAll(spec,
-                PageRequest.of(Math.max(page, 0), Math.max(size, 1), Sort.by(Sort.Direction.DESC, "id")));
+                PageRequest.of(Math.max(page, 0), enCours == null ? Math.min(Math.max(size, 1), 200) : Math.max(size, 1), tri));
     }
 
     private Recu trouverRecu(Long id) {

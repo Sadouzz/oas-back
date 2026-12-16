@@ -26,6 +26,7 @@ import java.util.List;
 public class NoteDePrixController {
 
     private final NoteDePrixService noteDePrixService;
+
     private final sn.oas.facturation.features.recu.service.RecuService recuService;
 
     @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_CREATE')")

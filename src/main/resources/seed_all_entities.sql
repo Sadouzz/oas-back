@@ -480,9 +480,9 @@ SELECT setval(pg_get_serial_sequence('recus_facture', 'id'), GREATEST((SELECT MA
 
 -- 26. CONFIGURATION FISCALE ET PORTEFEUILLES PRÉPAYÉS DE DÉMONSTRATION
 INSERT INTO fiscal_configuration (
-  id, other_tax_fixed_amount, other_tax_rate, timbre_fiscal, tva_rate, timbre_fiscal_rate
+  id, tva_rate, timbre_fiscal_rate
 )
-VALUES (1, 0.00, 0.0000, 0.00, 18.0000, 1.0000)
+VALUES (1, 18.0000, 1.0000)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO portefeuilles_clients (

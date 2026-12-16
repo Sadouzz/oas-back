@@ -171,6 +171,9 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     private final CataloguePiecePricingPolicy cataloguePiecePricingPolicy;
     private final PolitiqueFinanciereClientService politiqueFinanciereClientService;
     private final DemandeDerogationPlafondRepository demandeDerogationPlafondRepository;
+    private final sn.oas.facturation.features.facture.service.FactureService factureService;
+    private final sn.oas.facturation.features.noteDePrix.service.NoteDePrixPdfService noteDePrixPdfService;
+    private final sn.oas.facturation.features.notification.service.MailDeliveryAsyncService mailDeliveryAsyncService;
 
     @Autowired
     @Lazy
@@ -942,7 +945,49 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
                     "La restitution de votre véhicule " + saved.getVehicule().getImmatriculation()
                             + " a été enregistrée. Votre garantie est de " + duree + " mois.");
         }
+        envoyerEmailRestitution(saved, client, duree);
         return saved;
+    }
+
+    /**
+     * Envoie au client, après validation de la transaction, l'email de restitution avec
+     * la facture si elle est validée, sinon la note de prix de l'ordre.
+     */
+    private void envoyerEmailRestitution(OrdreReparation ordre, Client client, int garantieMois) {
+        if (client == null || client.getEmail() == null || client.getEmail().isBlank()) return;
+        String email = client.getEmail();
+        String immat = ordre.getVehicule() == null ? "" : ordre.getVehicule().getImmatriculation();
+        var facture = factureRepository.findFirstByOrdreReparationId(ordre.getId())
+                .filter(f -> f.getDateValidation() != null);
+        var note = facture.isPresent() ? java.util.Optional.<sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix>empty()
+                : noteDePrixRepository.findFirstByOrdreReparationId(ordre.getId());
+        String sujet = "Restitution de votre véhicule · " + ordre.getNumero();
+        Runnable envoi;
+        if (facture.isPresent()) {
+            Long id = facture.get().getId();
+            String numero = facture.get().getNumero();
+            String corps = clientEmailTemplateService.vehiculeRestitue(client.getFirstName(), ordre.getNumero(), immat, garantieMois, "facture");
+            envoi = () -> mailDeliveryAsyncService.sendEmailWithPdfAttachmentAsync(email, sujet, corps,
+                    "facture_" + numero + ".pdf", () -> factureService.generatePdf(id, "AVEC_ENTETE"), true);
+        } else if (note.isPresent()) {
+            Long id = note.get().getId();
+            String numero = note.get().getNumero();
+            String corps = clientEmailTemplateService.vehiculeRestitue(client.getFirstName(), ordre.getNumero(), immat, garantieMois, "note de prix");
+            envoi = () -> mailDeliveryAsyncService.sendEmailWithPdfAttachmentAsync(email, sujet, corps,
+                    "note_de_prix_" + numero + ".pdf", () -> noteDePrixPdfService.generatePdf(id, "AVEC_ENTETE"), true);
+        } else {
+            String corps = clientEmailTemplateService.vehiculeRestitue(client.getFirstName(), ordre.getNumero(), immat, garantieMois, null);
+            envoi = () -> mailDeliveryAsyncService.executeAsync(() -> emailService.sendHtmlEmail(email, sujet, corps));
+        }
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() { envoi.run(); }
+                    });
+        } else {
+            envoi.run();
+        }
     }
 
     @Override
