@@ -37,21 +37,21 @@ public class MarketplaceController {
     // =========================================================================
 
     @PostMapping("/produits")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_PRODUCTS_MANAGE')")
     @Operation(summary = "Ajouter un produit (Admin)")
-    public ResponseEntity<Produit> createProduit(@RequestBody ProduitRequest request) {
-        return new ResponseEntity<>(produitService.create(request), HttpStatus.CREATED);
+    public ResponseEntity<ProduitListResponse> createProduit(@RequestBody ProduitRequest request) {
+        return new ResponseEntity<>(ProduitListResponse.from(produitService.create(request)), HttpStatus.CREATED);
     }
 
     @PutMapping("/produits/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_PRODUCTS_MANAGE')")
     @Operation(summary = "Modifier un produit (Admin)")
-    public ResponseEntity<Produit> updateProduit(@PathVariable Long id, @RequestBody ProduitRequest request) {
-        return ResponseEntity.ok(produitService.update(id, request));
+    public ResponseEntity<ProduitListResponse> updateProduit(@PathVariable Long id, @RequestBody ProduitRequest request) {
+        return ResponseEntity.ok(ProduitListResponse.from(produitService.update(id, request)));
     }
 
     @DeleteMapping("/produits/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_PRODUCTS_MANAGE')")
     @Operation(summary = "Supprimer un produit (Admin)")
     public ResponseEntity<Void> deleteProduit(@PathVariable Long id) {
         produitService.delete(id);
@@ -87,10 +87,10 @@ public class MarketplaceController {
     }
 
     @GetMapping("/produits/archives")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_PRODUCTS_MANAGE')")
     @Operation(summary = "Voir les produits archivés (Admin)")
-    public ResponseEntity<List<Produit>> getProduitsArchives() {
-        return ResponseEntity.ok(produitService.getArchives());
+    public ResponseEntity<List<ProduitListResponse>> getProduitsArchives() {
+        return ResponseEntity.ok(produitService.getArchives().stream().map(ProduitListResponse::from).toList());
     }
 
     @GetMapping("/produits/search")
@@ -107,24 +107,24 @@ public class MarketplaceController {
     }
 
     @PatchMapping("/produits/{id}/disponibilite")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_PRODUCTS_MANAGE')")
     @Operation(summary = "Activer ou désactiver la disponibilité d'un produit (Admin)")
-    public ResponseEntity<Produit> toggleDisponibilite(@PathVariable Long id, @RequestParam Boolean disponible) {
-        return ResponseEntity.ok(produitService.toggleDisponibilite(id, disponible));
+    public ResponseEntity<ProduitListResponse> toggleDisponibilite(@PathVariable Long id, @RequestParam Boolean disponible) {
+        return ResponseEntity.ok(ProduitListResponse.from(produitService.toggleDisponibilite(id, disponible)));
     }
 
     @PatchMapping("/produits/{id}/archiver")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_PRODUCTS_MANAGE')")
     @Operation(summary = "Archiver un produit (Admin)")
-    public ResponseEntity<Produit> archiverProduit(@PathVariable Long id) {
-        return ResponseEntity.ok(produitService.archiver(id));
+    public ResponseEntity<ProduitListResponse> archiverProduit(@PathVariable Long id) {
+        return ResponseEntity.ok(ProduitListResponse.from(produitService.archiver(id)));
     }
 
     @PatchMapping("/produits/{id}/desarchiver")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_PRODUCTS_MANAGE')")
     @Operation(summary = "Désarchiver un produit (Admin)")
-    public ResponseEntity<Produit> desarchiverProduit(@PathVariable Long id) {
-        return ResponseEntity.ok(produitService.desarchiver(id));
+    public ResponseEntity<ProduitListResponse> desarchiverProduit(@PathVariable Long id) {
+        return ResponseEntity.ok(ProduitListResponse.from(produitService.desarchiver(id)));
     }
 
     // =========================================================================
@@ -132,7 +132,7 @@ public class MarketplaceController {
     // =========================================================================
 
     @PostMapping("/demandes")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Client: faire une demande d'achat de produit")
     public ResponseEntity<DemandeProduitListResponse> createDemande(@Valid @RequestBody DemandeProduitRequest request) {
         Client client = clientService.getClientConnecte();
@@ -140,14 +140,14 @@ public class MarketplaceController {
     }
 
     @GetMapping("/demandes")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_READ')")
     @Operation(summary = "Admin: voir toutes les demandes / Client: voir ses demandes")
     public ResponseEntity<List<DemandeProduitListResponse>> getAllDemandes() {
         return ResponseEntity.ok(demandeProduitService.getAll().stream().map(DemandeProduitListResponse::from).toList());
     }
 
     @GetMapping("/demandes/mes-demandes")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Client: voir ses propres demandes d'achat")
     public ResponseEntity<List<DemandeProduitListResponse>> getMesDemandes() {
         Client client = clientService.getClientConnecte();
@@ -155,21 +155,21 @@ public class MarketplaceController {
     }
 
     @GetMapping("/demandes/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_READ')")
     @Operation(summary = "Voir le détail d'une demande par ID")
     public ResponseEntity<DemandeProduitListResponse> getDemandeById(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.getById(id)));
     }
 
     @GetMapping("/demandes/historique")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_READ')")
     @Operation(summary = "Voir l'historique complet des demandes")
     public ResponseEntity<List<DemandeProduitListResponse>> getHistoriqueDemandes() {
         return ResponseEntity.ok(demandeProduitService.getHistoriqueTous().stream().map(DemandeProduitListResponse::from).toList());
     }
 
     @GetMapping("/demandes/client/historique")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Client: voir l'historique de ses propres demandes")
     public ResponseEntity<List<DemandeProduitListResponse>> getHistoriqueClient() {
         Client client = clientService.getClientConnecte();
@@ -177,7 +177,7 @@ public class MarketplaceController {
     }
 
     @PatchMapping("/demandes/{id}/annuler")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     @Operation(summary = "Client: annuler une demande en attente")
     public ResponseEntity<DemandeProduitListResponse> annulerDemande(@PathVariable Long id) {
         Client client = clientService.getClientConnecte();
@@ -186,42 +186,42 @@ public class MarketplaceController {
 
     @PutMapping("/{id}/valider")
     @PatchMapping("/demandes/{id}/accepter")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
     @Operation(summary = "Admin: valider / accepter une demande")
     public ResponseEntity<DemandeProduitListResponse> validerDemande(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "ACCEPTEE")));
     }
 
     @PatchMapping("/demandes/{id}/refuser")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
     @Operation(summary = "Admin: refuser une demande")
     public ResponseEntity<DemandeProduitListResponse> refuserDemande(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "REFUSEE")));
     }
 
     @PatchMapping("/demandes/{id}/en-cours")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
     @Operation(summary = "Admin: mettre une demande en attente/en cours")
     public ResponseEntity<DemandeProduitListResponse> enCoursDemande(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "EN_ATTENTE")));
     }
 
     @PutMapping("/demandes/{id}/cloturer")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
     @Operation(summary = "Admin: clôturer / annuler une demande")
     public ResponseEntity<DemandeProduitListResponse> cloturerDemande(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "ANNULEE")));
     }
 
     @PutMapping("/demandes/{id}/commander")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
     @Operation(summary = "Admin: marquer une demande comme commandée")
     public ResponseEntity<DemandeProduitListResponse> commanderDemande(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "COMMANDEE")));
     }
 
     @PutMapping("/demandes/{id}/livrer")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
+    @PreAuthorize("@garageAccess.allowed('MARKETPLACE_REQUEST_UPDATE')")
     @Operation(summary = "Admin: marquer une demande comme livrée")
     public ResponseEntity<DemandeProduitListResponse> livrerDemande(@PathVariable Long id) {
         return ResponseEntity.ok(DemandeProduitListResponse.from(demandeProduitService.updateStatus(id, "LIVREE")));

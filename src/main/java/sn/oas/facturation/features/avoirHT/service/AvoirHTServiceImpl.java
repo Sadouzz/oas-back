@@ -4,6 +4,9 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import sn.oas.facturation.features.user.service.GarageAccess;
+import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
+import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -26,7 +29,6 @@ import sn.oas.facturation.features.facturation.dto.DocumentRetournableResponseDt
 import sn.oas.facturation.features.facturation.service.AvoirRetourSupport;
 import sn.oas.facturation.features.facture.data.enums.StatutPaiement;
 import sn.oas.facturation.features.garage.data.entity.Garage;
-import sn.oas.facturation.features.garage.repository.GarageRepository;
 import sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix;
 import sn.oas.facturation.features.noteDePrix.repository.NoteDePrixRepository;
 import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
@@ -40,6 +42,7 @@ import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 import sn.oas.facturation.shared.OrdreAffichageLignes;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.exception.BadRequestException;
 import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 
@@ -57,7 +60,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     private final AvoirHTRepository avoirHTRepository;
     private final NoteDePrixRepository noteDePrixRepository;
     private final UserRepository userRepository;
-    private final GarageRepository garageRepository;
+    private final GarageContextResolver garageContextResolver;
     private final DocumentNumberGeneratorService documentNumberGeneratorService;
     private final HtmlToPdfService htmlToPdfService;
     private final AvoirRetourSupport avoirRetourSupport;
@@ -73,26 +76,6 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         return null;
     }
 
-    private Garage getGarageConnecte(Agent agent) {
-        if (agent != null && agent.getGarage() != null) {
-            return agent.getGarage();
-        }
-        var attributes = (org.springframework.web.context.request.ServletRequestAttributes)
-                org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-        if (attributes != null) {
-            String garageIdHeader = attributes.getRequest().getHeader("X-Garage-ID");
-            if (garageIdHeader != null && !garageIdHeader.isEmpty()) {
-                try {
-                    Garage g = garageRepository.findById(Long.parseLong(garageIdHeader)).orElse(null);
-                    if (g != null) return g;
-                } catch (Exception ignored) {}
-            }
-        }
-        Garage g = documentNumberGeneratorService.getCurrentGarage();
-        if (g != null) return g;
-        return garageRepository.findAll().stream().findFirst().orElse(null);
-    }
-
     @Override
     @Transactional
     public AvoirHT create(AvoirHTCreateRequest request) {
@@ -100,14 +83,14 @@ public class AvoirHTServiceImpl implements AvoirHTService {
             throw new BadRequestException("L'identifiant de la note de prix d'origine est obligatoire pour créer un avoir HT.");
         }
 
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(request.getNoteDePrixId())
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(request.getNoteDePrixId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + request.getNoteDePrixId()));
         if (note.getStatut() == StatutFacturation.ANNULEE) {
             throw new BadRequestException("Impossible de créer un avoir sur une note de prix annulée.");
         }
 
         Agent agent = getAgentConnecte();
-        Garage garage = note.getGarage() != null ? note.getGarage() : getGarageConnecte(agent);
+        Garage garage = note.getGarage() != null ? note.getGarage() : garageContextResolver.resolveCurrentGarage();
         Client client = avoirRetourSupport.resolveClient(note);
         Vehicule vehicule = avoirRetourSupport.resolveVehicule(note);
         Double kilometrage = request.getKilometrage() != null
@@ -163,7 +146,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         if (request == null) {
             throw new BadRequestException("Le contenu de la modification de l'avoir HT est obligatoire.");
         }
-        AvoirHT avoir = avoirHTRepository.findById(id)
+        AvoirHT avoir = avoirHTRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
         if (avoir.getStatut() == StatutFacturation.ANNULEE) {
             throw new BadRequestException("Impossible de modifier un avoir annulé.");
@@ -171,7 +154,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
         if (avoir.getNoteDePrix() == null) {
             throw new BadRequestException("L'avoir " + avoir.getNumero() + " n'est rattaché à aucune note de prix.");
         }
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(avoir.getNoteDePrix().getId())
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(avoir.getNoteDePrix().getId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + avoir.getNoteDePrix().getId()));
         if (note.getDateValidation() != null) {
             throw new BadRequestException("Impossible de modifier un avoir rattaché à une note de prix déjà validée ("
@@ -203,9 +186,8 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     @Override
     @Transactional(readOnly = true)
     public List<AvoirHT> getByNoteDePrixId(Long noteDePrixId) {
-        if (!noteDePrixRepository.existsById(noteDePrixId)) {
-            throw new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteDePrixId);
-        }
+        noteDePrixRepository.findById(noteDePrixId).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteDePrixId));
         return avoirHTRepository.findByNoteDePrixIdOrderByDateCreationDesc(noteDePrixId);
     }
 
@@ -218,7 +200,7 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     @Override
     @Transactional(readOnly = true)
     public DocumentRetournableResponseDto getLignesRetournables(Long noteDePrixId, Long exclureAvoirId) {
-        NoteDePrix note = noteDePrixRepository.findById(noteDePrixId)
+        NoteDePrix note = noteDePrixRepository.findById(noteDePrixId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteDePrixId));
         // En modification, l'avoir édité est exclu : ses quantités redeviennent disponibles.
         List<AvoirHT> avoirs = avoirHTRepository.findByNoteDePrixIdOrderByDateCreationDesc(noteDePrixId).stream()
@@ -247,8 +229,8 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     @Override
     @Transactional(readOnly = true)
     public AvoirHT getById(Long id) {
-        return avoirHTRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
+        return avoirHTRepository.findById(id).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
     }
 
     @Override
@@ -286,11 +268,11 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     @Override
     @Transactional
     public void delete(Long id) {
-        AvoirHT avoir = avoirHTRepository.findById(id)
+        AvoirHT avoir = avoirHTRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
 
         NoteDePrix note = avoir.getNoteDePrix() != null
-                ? noteDePrixRepository.findByIdForPaiement(avoir.getNoteDePrix().getId()).orElse(null)
+                ? noteDePrixRepository.findByIdForPaiement(avoir.getNoteDePrix().getId()).map(GarageAccess::inCurrentGarage).orElse(null)
                 : null;
         if (note != null && note.getDateValidation() != null) {
             throw new BadRequestException("Impossible de supprimer un avoir rattaché à une note de prix déjà validée ("
@@ -339,8 +321,8 @@ public class AvoirHTServiceImpl implements AvoirHTService {
     public byte[] generatePdf(Long id, String layoutKey) {
         String layout = PdfLayout.normalize(layoutKey);
         boolean withHeader = PdfLayout.AVEC_ENTETE.equals(layout);
-        AvoirHT a = avoirHTRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
+        AvoirHT a = avoirHTRepository.findById(id).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir HT non trouvé avec l'id : " + id));
 
         Vehicule templateVehicle = avoirRetourSupport.resolveVehicule(a);
         Client templateClient = avoirRetourSupport.resolveClient(a);

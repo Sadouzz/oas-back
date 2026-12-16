@@ -86,7 +86,7 @@ class RecuServiceImplTest {
         recuEnCours = Recu.builder().id(117L).numero("OAS-RE-2026-0117").client(client)
                 .dateDebut(LocalDateTime.parse("2026-11-25T23:19")).build();
 
-        lenient().when(clientRepository.findById(1667L)).thenReturn(Optional.of(client));
+        lenient().when(clientRepository.findByIdForUpdate(1667L)).thenReturn(Optional.of(client));
         lenient().when(recuRepository.findByIdForUpdate(117L)).thenReturn(Optional.of(recuEnCours));
         lenient().when(recuRepository.findById(117L)).thenReturn(Optional.of(recuEnCours));
         lenient().when(recuRepository.save(any(Recu.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -128,14 +128,14 @@ class RecuServiceImplTest {
     }
 
     @Test
-    void refuseDOuvrirUnReçuSansDocumentAPayer() {
+    void ouvreUnReçuSansDocumentPourUneAvance() {
         ancienneFacture.setResteAPayer(BigDecimal.ZERO);
         recenteFacture.setResteAPayer(BigDecimal.ZERO);
         note.setResteAPayer(BigDecimal.ZERO);
         when(recuRepository.findFirstByClientIdAndDateFinIsNullOrderByIdDesc(1667L)).thenReturn(Optional.empty());
 
-        assertThrows(BadRequestException.class, () -> service.ouvrirRecu(1667L));
-        verify(recuRepository, never()).save(any());
+        assertTrue(service.ouvrirRecu(1667L).enCours());
+        verify(recuRepository).save(any());
     }
 
     @Test
@@ -186,6 +186,9 @@ class RecuServiceImplTest {
 
         RecuDetailResponse valide = service.valider(117L);
         assertTrue(valide.valide());
+        assertEquals(valide.dateValidation(), ancienneFacture.getDateValidation());
+        assertEquals(valide.dateValidation(), recenteFacture.getDateValidation());
+        assertEquals(valide.dateValidation(), note.getDateValidation());
         assertThrows(BadRequestException.class, () -> service.valider(117L));
     }
 
@@ -205,20 +208,63 @@ class RecuServiceImplTest {
     }
 
     @Test
-    void soldePrepayeNeRegleQueLesFacturesEtDebiteLePortefeuille() {
+    void soldePrepayeRegleFacturesEtNotesEtDebiteLePortefeuille() {
         service.enregistrerVersement(117L, new VersementClientRequest(new BigDecimal("120070"), "solde_prepaye", null));
 
-        verify(noteDePrixRepository, never()).findByIdForPaiement(any());
-        verify(portefeuilleClientService, times(2)).debiterPourFacture(any(), any(), any());
-        assertTrue(recuEnCours.isEnCours()); // la note de prix reste due
-        assertThrows(BadRequestException.class, () -> service.enregistrerVersement(117L,
-                new VersementClientRequest(BigDecimal.ONE, "SOLDE_PREPAYE", null)));
+        verify(portefeuilleClientService).debiterPourFacture(any(), any(), any());
+        assertTrue(recuEnCours.isEnCours());
+        service.enregistrerVersement(117L, new VersementClientRequest(BigDecimal.ONE, "SOLDE_PREPAYE", null));
+        verify(portefeuilleClientService).debiterPourNoteDePrix(eq(note), isNull(), eq(new BigDecimal("295")));
+        verify(portefeuilleClientService).debiterPourNoteDePrix(eq(note), isNull(), eq(BigDecimal.ONE));
     }
 
     @Test
-    void refuseUnVersementSuperieurAuRestantOuInvalide() {
-        assertThrows(BadRequestException.class, () -> service.enregistrerVersement(117L,
-                new VersementClientRequest(new BigDecimal("132072"), null, null)));
+    void conserveLeSurplusCommeAvanceSansCloturerLeReçu() {
+        var recu = service.enregistrerVersement(117L,
+                new VersementClientRequest(new BigDecimal("132072"), null, null));
+
+        assertTrue(recu.enCours());
+        assertEquals(BigDecimal.ONE, recu.avanceDisponible());
+        assertEquals(0, recu.resteAPayer().signum());
+        assertThrows(BadRequestException.class, () -> service.valider(117L));
+    }
+
+    @Test
+    void affecteLeSurplusAuProchainDocumentSansNouvelEncaissement() {
+        service.enregistrerVersement(117L, new VersementClientRequest(new BigDecimal("132072"), null, null));
+        when(recuRepository.findFirstByClientIdAndDateFinIsNullOrderByIdDesc(1667L))
+                .thenReturn(Optional.of(recuEnCours));
+        note.setMontantTotal(note.getMontantTotal().add(BigDecimal.ONE));
+        note.setResteAPayer(BigDecimal.ONE);
+        note.setStatutPaiement(StatutPaiement.PARTIEL);
+
+        service.integrerNouveauDocument(1667L);
+        var recu = service.getRecu(117L);
+
+        assertFalse(recu.enCours());
+        assertEquals(0, recu.avanceDisponible().signum());
+        assertEquals(new BigDecimal("132072"), recu.montantPaye());
+        assertEquals(1, recu.versements().size());
+    }
+
+    @Test
+    void utiliseLePortefeuilleHistoriqueSansCreerDExcédent() {
+        when(recuRepository.findFirstByClientIdAndDateFinIsNullOrderByIdDesc(1667L))
+                .thenReturn(Optional.of(recuEnCours));
+        when(portefeuilleClientService.soldeDisponible(1667L)).thenReturn(new BigDecimal("140000"));
+
+        service.integrerNouveauDocument(1667L);
+        var recu = service.getRecu(117L);
+
+        assertFalse(recu.enCours());
+        assertEquals(new BigDecimal("132071"), recu.montantPaye());
+        assertEquals(0, recu.avanceDisponible().signum());
+        assertEquals("SOLDE_PREPAYE", recu.versements().get(0).modePaiement());
+        verify(portefeuilleClientService).debiterPourNoteDePrix(eq(note), isNull(), eq(new BigDecimal("12001")));
+    }
+
+    @Test
+    void refuseUnVersementInvalide() {
         assertThrows(BadRequestException.class, () -> service.enregistrerVersement(117L,
                 new VersementClientRequest(BigDecimal.ZERO, null, null)));
         assertThrows(BadRequestException.class, () -> service.enregistrerVersement(117L,
@@ -269,13 +315,13 @@ class RecuServiceImplTest {
         assertEquals(new BigDecimal("12001"), note.getResteAPayer());
         // Les reçus RC restent en base, marqués annulés.
         assertTrue(recusRc.getAllValues().stream().allMatch(RecuFacture::isAnnule));
-        verify(versementClientRepository).delete(any(VersementClient.class));
+        verify(versementClientRepository, never()).delete(any(VersementClient.class));
         verify(portefeuilleClientService, never()).recrediterPaiementAnnule(any(), any(), any());
 
         assertTrue(recu.enCours());
         assertEquals(0, recu.montantPaye().signum());
         assertEquals(new BigDecimal("132071"), recu.montant());
-        assertTrue(recu.versements().isEmpty());
+        assertNotNull(recu.versements().get(0).dateAnnulation());
         assertThrows(ResourceNotFoundException.class, () -> service.annulerVersement(117L, versementId));
     }
 
@@ -308,7 +354,7 @@ class RecuServiceImplTest {
         service.annulerVersement(117L, versementId);
 
         verify(portefeuilleClientService).recrediterPaiementAnnule(eq(ancienneFacture), any(RecuFacture.class), eq(new BigDecimal("119775")));
-        verify(portefeuilleClientService).recrediterPaiementAnnule(eq(recenteFacture), any(RecuFacture.class), eq(new BigDecimal("295")));
+        verify(portefeuilleClientService).recrediterNoteAnnulee(eq(note), eq(new BigDecimal("295")));
     }
 
     @Test

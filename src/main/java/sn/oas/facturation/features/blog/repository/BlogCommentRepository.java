@@ -6,4 +6,5 @@ import sn.oas.facturation.features.blog.data.entity.BlogComment;
 
 @Repository
 public interface BlogCommentRepository extends JpaRepository<BlogComment, Long> {
+    long countByPostId(Long postId);
 }

@@ -2,9 +2,11 @@ package sn.oas.facturation.features.noteDePrix.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
@@ -24,6 +26,7 @@ import java.util.List;
 public class NoteDePrixController {
 
     private final NoteDePrixService noteDePrixService;
+
     private final sn.oas.facturation.features.noteDePrix.service.NoteDePrixPdfService noteDePrixPdfService;
 
     @GetMapping("/{id}/pdf")
@@ -36,44 +39,63 @@ public class NoteDePrixController {
                 .body(pdf);
     }
 
+    private final sn.oas.facturation.features.recu.service.RecuService recuService;
+
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_CREATE')")
     @PostMapping
     @Operation(summary = "Créer une nouvelle note de prix")
     public ResponseEntity<NoteDePrixResponse> createNoteDePrix(@RequestBody NoteDePrixRequest request) {
         return ResponseEntity.ok(NoteDePrixResponse.from(noteDePrixService.createNoteDePrix(request)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_UPDATE')")
     @PutMapping("/{id}")
     @Operation(summary = "Mettre à jour une note de prix")
     public ResponseEntity<NoteDePrixResponse> updateNoteDePrix(@PathVariable Long id, @RequestBody NoteDePrixRequest request) {
         return ResponseEntity.ok(NoteDePrixResponse.from(noteDePrixService.updateNoteDePrix(id, request)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_PAY')")
     @PostMapping("/{id}/paiements")
-    @Operation(summary = "Enregistrer un paiement total ou partiel d'une note de prix")
-    public ResponseEntity<PaiementNoteDePrixResponse> enregistrerPaiement(
-            @PathVariable Long id, @RequestBody PaiementNoteDePrixRequest request) {
+    @Operation(summary = "Enregistrer un versement sur le reçu du client de la note")
+    public ResponseEntity<sn.oas.facturation.features.recu.dto.RecuDetailResponse> enregistrerPaiement(
+            @PathVariable Long id, @RequestBody @Valid PaiementNoteDePrixRequest request) {
+        var note = noteDePrixService.getNoteDePrix(id);
+        var client = note.getClient();
+        if (client == null && note.getOrdreReparation() != null) client = note.getOrdreReparation().getClient();
+        if (client == null && note.getVehicule() != null) client = note.getVehicule().getClient();
+        if (client == null) {
+            throw new sn.oas.facturation.shared.exception.BadRequestException(
+                    "Rattachez la note à un client avant d’enregistrer un versement.");
+        }
         return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
-                .body(noteDePrixService.enregistrerPaiement(id, request));
+                .body(recuService.verserPourClient(client.getId(),
+                        new sn.oas.facturation.features.recu.dto.VersementClientRequest(
+                                request.montant(), request.modePaiement(), null)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_READ')")
     @GetMapping("/{id}/paiements")
     @Operation(summary = "Lister les paiements d'une note de prix")
     public ResponseEntity<List<PaiementNoteDePrixResponse>> getPaiements(@PathVariable Long id) {
         return ResponseEntity.ok(noteDePrixService.getPaiements(id));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_VALIDATE')")
     @PostMapping("/{id}/valider")
     @Operation(summary = "Valider une note de prix entièrement payée")
     public ResponseEntity<NoteDePrixResponse> valider(@PathVariable Long id) {
         return ResponseEntity.ok(NoteDePrixResponse.from(noteDePrixService.valider(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer une note de prix par son ID")
     public ResponseEntity<NoteDePrixResponse> getNoteDePrixById(@PathVariable Long id) {
         return ResponseEntity.ok(NoteDePrixResponse.from(noteDePrixService.getNoteDePrix(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_READ')")
     @GetMapping
     @Operation(summary = "Lister toutes les notes de prix ou rechercher avec filtres et pagination")
     public ResponseEntity<Page<NoteDePrixListResponse>> getAllNotesDePrix(
@@ -96,6 +118,17 @@ public class NoteDePrixController {
                 .map(NoteDePrixListResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_READ')")
+    @GetMapping(value = "/{id}/pdf", produces = "application/pdf")
+    public ResponseEntity<byte[]> genererPdf(@PathVariable Long id,
+            @RequestParam(required = false) String layoutKey) {
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(noteDePrixService.genererPdf(id, layoutKey));
+    }
+
+    @PreAuthorize("@garageAccess.allowed('PRICE_NOTE_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer une note de prix")
     public ResponseEntity<Void> deleteNoteDePrix(@PathVariable Long id) {

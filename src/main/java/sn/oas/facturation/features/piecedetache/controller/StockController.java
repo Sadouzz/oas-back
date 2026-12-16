@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.piecedetache.data.entity.PieceMouvement;
 import sn.oas.facturation.features.piecedetache.dto.AjustementStockRequest;
@@ -26,6 +27,7 @@ public class StockController {
             @ApiResponse(responseCode = "200", description = "Entrée enregistrée"),
             @ApiResponse(responseCode = "400", description = "Pièce introuvable ou quantité invalide")
     })
+    @PreAuthorize("@garageAccess.allowed('STOCK_ENTRY')")
     @PostMapping("/entree")
     public ResponseEntity<PieceMouvement> entree(@RequestBody EntreeStockRequest request) {
         return ResponseEntity.ok(stockService.entree(request));
@@ -36,6 +38,7 @@ public class StockController {
             @ApiResponse(responseCode = "200", description = "Sortie enregistrée"),
             @ApiResponse(responseCode = "400", description = "Stock magasin insuffisant ou quantité invalide")
     })
+    @PreAuthorize("@garageAccess.allowed('STOCK_EXIT')")
     @PostMapping("/sortie")
     public ResponseEntity<PieceMouvement> sortie(@RequestBody SortieStockRequest request) {
         return ResponseEntity.ok(stockService.sortie(request));
@@ -46,6 +49,7 @@ public class StockController {
             @ApiResponse(responseCode = "200", description = "Ajustement enregistré"),
             @ApiResponse(responseCode = "400", description = "Valeurs négatives ou pièce introuvable")
     })
+    @PreAuthorize("@garageAccess.allowed('STOCK_ADJUST')")
     @PostMapping("/ajustement")
     public ResponseEntity<PieceMouvement> ajustement(@RequestBody AjustementStockRequest request) {
         return ResponseEntity.ok(stockService.ajustement(request));

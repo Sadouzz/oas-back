@@ -47,24 +47,28 @@ public class OrdreTravailController {
             @ApiResponse(responseCode = "400", description = "Données invalides")
     })
     @PostMapping
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_CREATE')")
     public ResponseEntity<OrdreTravailResponseDto> creer(@RequestBody OrdreTravailRequest request) {
         return new ResponseEntity<>(ordreTravailService.creer(request), HttpStatus.CREATED);
     }
 
     @Operation(summary = "Créer un ordre de travail depuis un ordre de réparation (Step Proforma)")
     @PostMapping("/depuis-ordre-reparation/{ordreReparationId}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_CREATE')")
     public ResponseEntity<OrdreTravailResponseDto> creerDepuisOrdreReparation(@PathVariable Long ordreReparationId) {
         return new ResponseEntity<>(ordreTravailService.creerDepuisOrdreReparation(ordreReparationId), HttpStatus.CREATED);
     }
 
     @Operation(summary = "Créer un ordre de travail depuis un proforma (ayant un ordre de réparation)")
     @PostMapping("/depuis-proforma/{proformaId}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_CREATE')")
     public ResponseEntity<OrdreTravailResponseDto> creerDepuisProforma(@PathVariable Long proformaId) {
         return new ResponseEntity<>(ordreTravailService.creerDepuisProforma(proformaId), HttpStatus.CREATED);
     }
 
     @Operation(summary = "Obtenir l'ordre de travail associé à un ordre de réparation")
     @GetMapping("/ordre-reparation/{ordreReparationId}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<OrdreTravailResponseDto> getByOrdreReparationId(@PathVariable Long ordreReparationId) {
         return ordreTravailService.getByOrdreReparationId(ordreReparationId)
                 .map(ResponseEntity::ok)
@@ -73,6 +77,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Obtenir l'ordre de travail associé à un proforma")
     @GetMapping("/proforma/{proformaId}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<OrdreTravailResponseDto> getByProformaId(@PathVariable Long proformaId) {
         return ordreTravailService.getByProformaId(proformaId)
                 .map(ResponseEntity::ok)
@@ -85,6 +90,7 @@ public class OrdreTravailController {
             @ApiResponse(responseCode = "404", description = "Ordre de travail introuvable")
     })
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<OrdreTravailResponseDto> getById(@PathVariable Long id) {
         return ordreTravailService.getById(id)
                 .map(ResponseEntity::ok)
@@ -93,18 +99,21 @@ public class OrdreTravailController {
 
     @Operation(summary = "Récupérer le résumé minimal d'un ordre de travail (pour le header)")
     @GetMapping("/{id}/summary")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<OrdreTravailSummaryDto> getSummary(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getSummary(id));
     }
 
     @Operation(summary = "Récupérer le résumé minimal d'un ordre de travail associé à un ordre de réparation")
     @GetMapping("/ordre-reparation/{ordreReparationId}/summary")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<OrdreTravailSummaryDto> getSummaryByOrdreReparationId(@PathVariable Long ordreReparationId) {
         return ResponseEntity.ok(ordreTravailService.getSummaryByOrdreReparationId(ordreReparationId));
     }
 
     @Operation(summary = "Lister les ordres de travail avec pagination et recherche")
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<Page<OrdreTravailListResponse>> lister(
             @RequestParam(required = false) String search,
             @PageableDefault(sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable) {
@@ -113,6 +122,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Modifier un ordre de travail")
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_UPDATE')")
     public ResponseEntity<OrdreTravailResponseDto> modifier(
             @PathVariable Long id,
             @RequestBody OrdreTravailRequest request) {
@@ -121,6 +131,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Supprimer un ordre de travail")
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_DELETE')")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
         ordreTravailService.supprimer(id);
         return ResponseEntity.noContent().build();
@@ -128,6 +139,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Changer le statut d'un ordre de travail (avancement des étapes)")
     @PatchMapping("/{id}/statut")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_STATUS')")
     public ResponseEntity<OrdreTravailResponseDto> changerStatut(
             @PathVariable Long id,
             @RequestParam StatutOrdreTravail statut) {
@@ -136,6 +148,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Assigner des techniciens à un ordre de travail")
     @PostMapping("/{id}/techniciens")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ASSIGN')")
     public ResponseEntity<OrdreTravailResponseDto> assignerTechniciens(
             @PathVariable Long id,
             @RequestBody List<Long> technicienIds) {
@@ -144,6 +157,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Retirer un technicien d'un ordre de travail")
     @DeleteMapping("/{id}/techniciens/{technicienId}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ASSIGN')")
     public ResponseEntity<OrdreTravailResponseDto> retirerTechnicien(
             @PathVariable Long id,
             @PathVariable Long technicienId) {
@@ -154,24 +168,28 @@ public class OrdreTravailController {
 
     @Operation(summary = "Obtenir l'étape Récapitulatif (Step 1)")
     @GetMapping("/{id}/step-recapitulatif")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<StepRecapitulatifResponseDto> getStepRecapitulatif(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getStepRecapitulatif(id));
     }
 
     @Operation(summary = "Obtenir l'étape Bon de Sortie (Step 2)")
     @GetMapping("/{id}/step-bon-sortie")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<StepBonSortieResponseDto> getStepBonSortie(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getStepBonSortie(id));
     }
 
     @Operation(summary = "Obtenir l'étape Assignation Techniciens (Step 3)")
     @GetMapping("/{id}/step-assignation")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<StepAssignationResponseDto> getStepAssignation(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getStepAssignation(id));
     }
 
     @Operation(summary = "Mettre à jour l'étape Assignation Techniciens (Step 3)")
     @PutMapping("/{id}/step-assignation")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_UPDATE')")
     public ResponseEntity<StepAssignationDto> updateStepAssignation(
             @PathVariable Long id,
             @RequestBody StepAssignationDto dto) {
@@ -180,12 +198,14 @@ public class OrdreTravailController {
 
     @Operation(summary = "Obtenir l'étape Réparation (Step 4)")
     @GetMapping("/{id}/step-reparation")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<StepReparationResponseDto> getStepReparation(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getStepReparation(id));
     }
 
     @Operation(summary = "Mettre à jour l'étape Réparation (Step 4)")
     @PutMapping("/{id}/step-reparation")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_UPDATE')")
     public ResponseEntity<StepReparationDto> updateStepReparation(
             @PathVariable Long id,
             @RequestBody StepReparationDto dto) {
@@ -194,12 +214,14 @@ public class OrdreTravailController {
 
     @Operation(summary = "Obtenir l'étape Bon de Livraison (Step 5 / BL)")
     @GetMapping("/{id}/step-bl")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<StepBLResponseDto> getStepBL(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getStepBL(id));
     }
 
     @Operation(summary = "Obtenir l'étape Bon de Livraison (alias rétrocompatible)")
     @GetMapping("/{id}/step-paiement")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<StepBLResponseDto> getStepPaiement(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getStepBL(id));
     }
@@ -208,6 +230,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Lister les documents / photos d'un ordre de travail")
     @GetMapping("/{id}/documents")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<List<DocumentOrdreTravailResponseDto>> getDocuments(
             @PathVariable Long id,
             @RequestParam(required = false) TypeDocumentOt type,
@@ -217,6 +240,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Lister les documents / photos de l'étape Réparation (Step 4)")
     @GetMapping("/{id}/step-reparation/documents")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<List<DocumentOrdreTravailResponseDto>> getDocumentsStepReparation(
             @PathVariable Long id,
             @RequestParam(required = false) TypeDocumentOt type) {
@@ -225,6 +249,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Ajouter un document / photo (métadonnées + URL Cloudinary ou externe)")
     @PostMapping("/{id}/documents")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ATTACH')")
     public ResponseEntity<DocumentOrdreTravailResponseDto> addDocument(
             @PathVariable Long id,
             @RequestBody DocumentOrdreTravailRequestDto request) {
@@ -233,6 +258,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Ajouter un document / photo pour l'étape Réparation (Step 4)")
     @PostMapping("/{id}/step-reparation/documents")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ATTACH')")
     public ResponseEntity<DocumentOrdreTravailResponseDto> addDocumentStepReparation(
             @PathVariable Long id,
             @RequestBody DocumentOrdreTravailRequestDto request) {
@@ -244,6 +270,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Uploader directement un fichier (photo, PDF, doc) pour un ordre de travail")
     @PostMapping(value = "/{id}/documents/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ATTACH')")
     public ResponseEntity<DocumentOrdreTravailResponseDto> uploadDocument(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file,
@@ -254,6 +281,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Uploader directement un fichier (photo, PDF, doc) pour l'étape Réparation (Step 4)")
     @PostMapping(value = "/{id}/step-reparation/documents/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ATTACH')")
     public ResponseEntity<DocumentOrdreTravailResponseDto> uploadDocumentStepReparation(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file,
@@ -264,6 +292,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Supprimer un document par son identifiant")
     @DeleteMapping("/documents/{documentId}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ATTACH')")
     public ResponseEntity<Void> deleteDocument(@PathVariable Long documentId) {
         ordreTravailService.deleteDocument(documentId);
         return ResponseEntity.noContent().build();
@@ -271,6 +300,7 @@ public class OrdreTravailController {
 
     @Operation(summary = "Supprimer un document d'un ordre de travail")
     @DeleteMapping("/{id}/documents/{documentId}")
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_ATTACH')")
     public ResponseEntity<Void> deleteDocumentFromOt(
             @PathVariable Long id,
             @PathVariable Long documentId) {

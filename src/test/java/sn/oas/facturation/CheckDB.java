@@ -9,7 +9,7 @@ public class CheckDB {
     public static void main(String[] args) throws Exception {
         String url = "jdbc:postgresql://localhost:5432/oas";
         String user = "postgres";
-        String password = "passer";
+        String password = requiredDatabasePassword();
         try (Connection conn = DriverManager.getConnection(url, user, password);
              Statement stmt = conn.createStatement()) {
             
@@ -27,5 +27,13 @@ public class CheckDB {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    private static String requiredDatabasePassword() {
+        String password = System.getenv("DATABASE_PASSWORD");
+        if (password == null || password.isBlank()) {
+            throw new IllegalStateException("DATABASE_PASSWORD must be set to run this local database utility.");
+        }
+        return password;
     }
 }

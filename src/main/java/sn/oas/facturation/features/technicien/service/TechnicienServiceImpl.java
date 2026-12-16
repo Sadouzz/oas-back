@@ -6,6 +6,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.auth.dto.request.RegisterRequest;
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.auth.service.AuthService;
@@ -73,7 +74,7 @@ public class TechnicienServiceImpl implements TechnicienService {
 
     @Override
     public Optional<Technicien> getTechnicienById(Long id) {
-        return technicienRepository.findById(id);
+        return technicienRepository.findById(id).map(GarageAccess::inCurrentGarage);
     }
 
     @Override
@@ -119,7 +120,7 @@ public class TechnicienServiceImpl implements TechnicienService {
     @Transactional
     @Override
     public Technicien updateTechnicien(Long id, TechnicienRequest request) {
-        Technicien technicien = technicienRepository.findById(id)
+        Technicien technicien = technicienRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
 
         if (request.getPhone() != null) technicien.setPhone(request.getPhone());
@@ -131,6 +132,12 @@ public class TechnicienServiceImpl implements TechnicienService {
         if (request.getGarageId() != null) {
             Garage garage = garageRepository.findById(request.getGarageId())
                     .orElseThrow(() -> new IllegalArgumentException("Garage non trouvé"));
+            if (SecurityContextHolder.getContext().getAuthentication().getPrincipal()
+                    instanceof sn.oas.facturation.features.user.data.entity.Agent agent
+                    && agent.getRole() != sn.oas.facturation.features.user.data.enums.Role.SUPER_AGENT
+                    && !garage.getId().equals(technicien.getGarage().getId())) {
+                throw new org.springframework.security.access.AccessDeniedException("Le garage du compte ne peut pas être modifié.");
+            }
             technicien.setGarage(garage);
         }
 
@@ -140,10 +147,9 @@ public class TechnicienServiceImpl implements TechnicienService {
     @Transactional
     @Override
     public void deleteTechnicien(Long id) {
-        if (!technicienRepository.existsById(id)) {
-            throw new RuntimeException("Technicien non trouvé");
-        }
-        technicienRepository.deleteById(id);
+        Technicien technicien = technicienRepository.findById(id).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
+        technicienRepository.delete(technicien);
     }
 
     @Override

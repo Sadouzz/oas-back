@@ -27,9 +27,11 @@ spring:
           timeout: 60000
           writetimeout: 60000
           ssl:
-            trust: "*"
+            checkserveridentity: true
 
 app:
+  seed:
+    enabled: false
   frontend-url: ${APP_FRONTEND_URL:https://oas-senegal.com}
   cookie:
     secure: ${COOKIE_SECURE:true}
@@ -39,7 +41,9 @@ app:
     expiration: 21600000
     refresh-expiration: 604800000
   cors:
-    allowed-origins: ${CORS_ORIGINS:https://oas-senegal.com,https://www.oas-senegal.com,https://api.oas-senegal.com}
+    allowed-origins: ${CORS_ORIGINS:https://oas-senegal.com,https://www.oas-senegal.com}
+  security:
+    api-docs-public: false
   cloudinary:
     cloud-name: ${CLOUDINARY_CLOUD_NAME}
     api-key: ${CLOUDINARY_API_KEY}
@@ -48,6 +52,12 @@ app:
 server:
   port: ${PORT:9090}
   forward-headers-strategy: framework
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 
 # Actuator & Prometheus monitoring
 management:
@@ -58,6 +68,9 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+      roles:
+        - SUPER_AGENT
+        - MASTER
   health:
     redis:
       enabled: false
@@ -66,3 +79,9 @@ management:
   metrics:
     tags:
       application: facturation
+
+logging:
+  level:
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN

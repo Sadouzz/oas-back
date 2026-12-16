@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.lang.NonNull;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -16,6 +17,9 @@ import org.springframework.data.domain.Page;
 import sn.oas.facturation.shared.dto.ApiResponse;
 import sn.oas.facturation.shared.dto.ErrorResponse;
 import sn.oas.facturation.shared.dto.PageResponse;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @RestControllerAdvice(basePackages = "sn.oas.facturation")
 public class ApiResponseInterceptor implements ResponseBodyAdvice<Object> {
@@ -65,13 +69,19 @@ public class ApiResponseInterceptor implements ResponseBodyAdvice<Object> {
         }
 
         if (statusCode >= 400) {
+            if (body instanceof Map<?, ?> map && !map.containsKey("correlationId")) {
+                Map<Object, Object> responseBody = new LinkedHashMap<>(map);
+                responseBody.put("correlationId", correlationId(request));
+                return responseBody;
+            }
             if (body == null) {
                 HttpStatus httpStatus = HttpStatus.resolve(statusCode);
-                return ErrorResponse.of(
+                return errorResponse(
                         statusCode,
                         httpStatus != null ? httpStatus.getReasonPhrase() : "Error",
                         statusCode == 404 ? "Ressource introuvable" : "Erreur " + statusCode,
-                        path
+                        path,
+                        request
                 );
             }
             if (body instanceof String str) {
@@ -82,8 +92,8 @@ public class ApiResponseInterceptor implements ResponseBodyAdvice<Object> {
                 } catch (Exception ignored) {
                     HttpStatus httpStatus = HttpStatus.resolve(statusCode);
                     try {
-                        return objectMapper.writeValueAsString(ErrorResponse.of(statusCode,
-                                httpStatus != null ? httpStatus.getReasonPhrase() : "Error", str, path));
+                        return objectMapper.writeValueAsString(errorResponse(statusCode,
+                                httpStatus != null ? httpStatus.getReasonPhrase() : "Error", str, path, request));
                     } catch (Exception serializationError) {
                         response.getHeaders().setContentType(MediaType.TEXT_PLAIN);
                         return str;
@@ -135,5 +145,22 @@ public class ApiResponseInterceptor implements ResponseBodyAdvice<Object> {
                 || path.startsWith("/swagger-resources")
                 || path.startsWith("/webjars")
                 || path.startsWith("/actuator");
+    }
+
+    private ErrorResponse errorResponse(int status, String title, String message, String path,
+            ServerHttpRequest request) {
+        ErrorResponse error = ErrorResponse.of(status, title, message, path);
+        error.setCorrelationId(correlationId(request));
+        return error;
+    }
+
+    private String correlationId(ServerHttpRequest request) {
+        String handledErrorId = sn.oas.facturation.shared.exception.ApiErrorMessages.consumeCorrelationId();
+        if (handledErrorId != null && !handledErrorId.isBlank()) return handledErrorId;
+        if (request instanceof ServletServerHttpRequest servletRequest) {
+            String requestId = servletRequest.getServletRequest().getRequestId();
+            if (requestId != null && !requestId.isBlank()) return requestId;
+        }
+        return java.util.UUID.randomUUID().toString();
     }
 }

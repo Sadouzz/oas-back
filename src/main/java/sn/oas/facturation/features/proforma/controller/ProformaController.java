@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import sn.oas.facturation.features.client.data.entity.Client;
@@ -39,30 +40,35 @@ public class ProformaController {
     private final ProformaService proformaService;
     private final ClientService clientService;
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_CREATE')")
     @PostMapping
     @Operation(summary = "Créer un proforma")
     public ResponseEntity<ProformaResponse> create(@Valid @RequestBody ProformaCreateRequest request) {
         return new ResponseEntity<>(ProformaResponse.from(proformaService.create(request)), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_UPDATE')")
     @PutMapping("/{id}")
     @Operation(summary = "Mettre à jour un proforma")
     public ResponseEntity<ProformaResponse> update(@PathVariable Long id, @Valid @RequestBody ProformaUpdateRequest request) {
         return ResponseEntity.ok(ProformaResponse.from(proformaService.update(id, request)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_VALIDATE')")
     @PutMapping("/{id}/valider")
     @Operation(summary = "Valider un proforma (accord client)")
     public ResponseEntity<ProformaResponse> valider(@PathVariable Long id) {
         return ResponseEntity.ok(ProformaResponse.from(proformaService.valider(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_VALIDATE')")
     @PostMapping("/{id}/valider-envoi")
     @Operation(summary = "Valider les prix par le chef d'atelier et rendre le proforma visible/envoyé au client")
     public ResponseEntity<ProformaResponse> validerEnvoi(@PathVariable Long id) {
         return ResponseEntity.ok(ProformaResponse.from(proformaService.validerEnvoi(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_SEND')")
     @PostMapping("/{id}/email-decision")
     @Operation(summary = "Envoyer par e-mail un proforma avec les choix d'acceptation et de refus")
     public ResponseEntity<ProformaEmailSendResponse> envoyerParEmailAvecDecision(
@@ -90,12 +96,14 @@ public class ProformaController {
     }
     */
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer les détails complets d'un proforma (lignes pièces et MO détaillées)")
     public ResponseEntity<ProformaDetailsResponseDto> getDetails(@PathVariable Long id) {
         return ResponseEntity.ok(ProformaDetailsResponseDto.from(proformaService.getById(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_READ')")
     @GetMapping("/ordre-reparation/{ordreReparationId}")
     @Operation(summary = "Récupérer le proforma lié à une fiche atelier")
     public ResponseEntity<ProformaDetailsResponseDto> getByOrdreReparationId(@PathVariable Long ordreReparationId) {
@@ -103,6 +111,7 @@ public class ProformaController {
         return p != null ? ResponseEntity.ok(ProformaDetailsResponseDto.from(p)) : ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_READ')")
     @GetMapping
     @Operation(summary = "Récupérer tous les proformas ou rechercher par mot-clé avec pagination")
     public ResponseEntity<Page<ProformaListResponse>> getAll(
@@ -115,6 +124,7 @@ public class ProformaController {
         return ResponseEntity.ok(proformaService.getAll(page, size).map(ProformaListResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_READ')")
     @GetMapping("/search")
     @Operation(summary = "Rechercher des proformas")
     public ResponseEntity<?> search(
@@ -127,12 +137,14 @@ public class ProformaController {
         return ResponseEntity.ok(proformaService.search(keyword).stream().map(ProformaListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_READ')")
     @GetMapping("/recent")
     @Operation(summary = "Récupérer les proformas récents")
     public ResponseEntity<List<ProformaListResponse>> getRecent() {
         return ResponseEntity.ok(proformaService.getRecentProformas().stream().map(ProformaListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un proforma")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -140,6 +152,7 @@ public class ProformaController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Générer le PDF d'un proforma")
     public ResponseEntity<byte[]> generatePdf(@PathVariable Long id, @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey) {
@@ -153,6 +166,7 @@ public class ProformaController {
         return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
     }
 
+    @PreAuthorize("@garageAccess.allowed('PROFORMA_CONVERT')")
     @PostMapping("/{id}/convert")
     @Operation(summary = "Convertir un proforma en facture finale")
     public ResponseEntity<FactureResponse> convertToFacture(@PathVariable Long id) {

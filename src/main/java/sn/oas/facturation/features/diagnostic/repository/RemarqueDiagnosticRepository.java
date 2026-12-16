@@ -8,6 +8,8 @@ import java.util.List;
 
 @Repository
 public interface RemarqueDiagnosticRepository extends JpaRepository<RemarqueDiagnostic, Long> {
+    boolean existsByOrdreReparationIdAndTechnicienIdAndContenu(Long ordreReparationId, Long technicienId, String contenu);
+
     List<RemarqueDiagnostic> findByDiagnosticIdOrderByCreatedAtDesc(Long diagnosticId);
     List<RemarqueDiagnostic> findByOrdreReparationIdOrderByCreatedAtDesc(Long ordreReparationId);
     List<RemarqueDiagnostic> findByDiagnosticOrdreReparationIdOrderByCreatedAtDesc(Long ordreReparationId);

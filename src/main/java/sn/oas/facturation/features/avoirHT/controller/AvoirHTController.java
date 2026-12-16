@@ -28,18 +28,21 @@ public class AvoirHTController {
 
     private final AvoirHTService avoirHTService;
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_CREATE')")
     @PostMapping
     @Operation(summary = "Créer un avoir HT rattaché à une note de prix")
     public ResponseEntity<AvoirHTResponse> create(@Valid @RequestBody AvoirHTCreateRequest request) {
         return new ResponseEntity<>(AvoirHTResponse.from(avoirHTService.create(request)), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_UPDATE')")
     @PutMapping("/{id}")
     @Operation(summary = "Modifier un avoir HT (ajout / retrait / modification de pièces et main-d'œuvre)")
     public ResponseEntity<AvoirHTResponse> update(@PathVariable Long id, @Valid @RequestBody AvoirUpdateRequest request) {
         return ResponseEntity.ok(AvoirHTResponse.from(avoirHTService.update(id, request)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/note-de-prix/{noteDePrixId}")
     @Operation(summary = "Lister les avoirs HT rattachés à une note de prix")
     public ResponseEntity<List<AvoirHTResponse>> getByNoteDePrix(@PathVariable Long noteDePrixId) {
@@ -47,6 +50,7 @@ public class AvoirHTController {
                 .map(AvoirHTResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/note-de-prix/{noteDePrixId}/retournables")
     @Operation(summary = "Récupérer les lignes et quantités restantes retournables d'une note de prix")
     public ResponseEntity<DocumentRetournableResponseDto> getLignesRetournables(
@@ -55,12 +59,14 @@ public class AvoirHTController {
         return ResponseEntity.ok(avoirHTService.getLignesRetournables(noteDePrixId, exclureAvoirId));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer un avoir HT par son ID")
     public ResponseEntity<AvoirHTResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(AvoirHTResponse.from(avoirHTService.getById(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping
     @Operation(summary = "Lister tous les avoirs HT ou rechercher par mot-clé avec pagination")
     public ResponseEntity<Page<AvoirHTResponse>> getAll(
@@ -73,6 +79,7 @@ public class AvoirHTController {
         return ResponseEntity.ok(avoirHTService.getAll(page, size).map(AvoirHTResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/search")
     @Operation(summary = "Rechercher des avoirs HT")
     public ResponseEntity<?> search(
@@ -85,12 +92,14 @@ public class AvoirHTController {
         return ResponseEntity.ok(avoirHTService.search(keyword).stream().map(AvoirHTResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/recent")
     @Operation(summary = "Récupérer les avoirs HT récents")
     public ResponseEntity<List<AvoirHTResponse>> getRecent() {
         return ResponseEntity.ok(avoirHTService.getRecentAvoirs().stream().map(AvoirHTResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer un avoir HT")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -98,6 +107,7 @@ public class AvoirHTController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('CREDIT_HT_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Générer le PDF d'un avoir HT")
     public ResponseEntity<byte[]> generatePdf(@PathVariable Long id, @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey) {

@@ -87,4 +87,8 @@ public class Recu implements TenantAware {
     public boolean isEnCours() {
         return dateFin == null;
     }
+    public BigDecimal avanceDisponible() {
+        return versements.stream().map(VersementClient::montantNonImpute)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 }

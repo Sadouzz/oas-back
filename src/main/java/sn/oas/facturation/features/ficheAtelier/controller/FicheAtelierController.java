@@ -30,7 +30,7 @@ public class FicheAtelierController {
     private final FicheAtelierPdfService ficheAtelierPdfService;
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_READ')")
     public ResponseEntity<byte[]> pdf(@PathVariable Long id) {
         byte[] pdf = ficheAtelierPdfService.generer(id);
         return ResponseEntity.ok()
@@ -40,22 +40,26 @@ public class FicheAtelierController {
     }
 
     @PostMapping
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_CREATE')")
     public ResponseEntity<FicheAtelierDetailsResponse> create(@Valid @RequestBody FicheAtelierRequest request) {
         return new ResponseEntity<>(FicheAtelierDetailsResponse.from(ficheAtelierService.create(request)), HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_UPDATE')")
     public ResponseEntity<FicheAtelierDetailsResponse> update(@PathVariable Long id,
             @Valid @RequestBody FicheAtelierRequest request) {
         return ResponseEntity.ok(FicheAtelierDetailsResponse.from(ficheAtelierService.update(id, request)));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_READ')")
     public ResponseEntity<FicheAtelierDetailsResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(FicheAtelierDetailsResponse.from(ficheAtelierService.getById(id)));
     }
 
     @GetMapping("/rendezvous/{rendezVousId}")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_READ')")
     public ResponseEntity<FicheAtelierDetailsResponse> getByRendezVousId(@PathVariable Long rendezVousId) {
         var fiche = ficheAtelierService.getByRendezVousId(rendezVousId);
         if (fiche == null) {
@@ -65,6 +69,7 @@ public class FicheAtelierController {
     }
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_READ')")
     public ResponseEntity<Page<FicheAtelierListResponse>> getAll(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -72,6 +77,7 @@ public class FicheAtelierController {
     }
 
     @GetMapping("/check-vehicule/{vehiculeId}")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_READ')")
     public ResponseEntity<Map<String, Object>> checkVehicule(@PathVariable Long vehiculeId) {
         boolean bloque = ficheAtelierService.isVehiculeEnReparationNonLivre(vehiculeId);
         return ResponseEntity.ok(Map.of(
@@ -82,13 +88,14 @@ public class FicheAtelierController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_DELETE')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         ficheAtelierService.delete(id);
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{id}/signature-sortie")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER')")
+    @PreAuthorize("@garageAccess.allowed('WORKSHOP_SHEET_HANDOVER')")
     public ResponseEntity<FicheAtelierDetailsResponse> signForExit(@PathVariable Long id,
             @RequestBody Map<String, String> request) {
         String signature = request.get("signature");

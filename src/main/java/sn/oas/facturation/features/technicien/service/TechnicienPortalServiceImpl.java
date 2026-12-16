@@ -7,6 +7,11 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.oas.facturation.features.diagnostic.repository.RemarqueDiagnosticRepository;
+import sn.oas.facturation.features.ordreReparation.service.OrdreReparationService;
+import sn.oas.facturation.features.ordreTravail.data.enums.StatutOrdreTravail;
+import sn.oas.facturation.features.ordreTravail.repository.OrdreTravailRepository;
+import sn.oas.facturation.shared.exception.BadRequestException;
 import sn.oas.facturation.features.diagnostic.data.entity.Diagnostic;
 import sn.oas.facturation.features.diagnostic.data.entity.PieceJointeDiagnostic;
 import sn.oas.facturation.features.diagnostic.data.enums.TypePieceJointe;
@@ -43,6 +48,9 @@ public class TechnicienPortalServiceImpl implements TechnicienPortalService {
     private final PieceJointeDiagnosticRepository pieceJointeDiagnosticRepository;
     private final PieceDetacheRepository pieceDetacheRepository;
     private final MainDoeuvreRepository mainDoeuvreRepository;
+    private final OrdreTravailRepository ordreTravailRepository;
+    private final RemarqueDiagnosticRepository remarqueDiagnosticRepository;
+    private final OrdreReparationService ordreReparationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -262,6 +270,31 @@ public class TechnicienPortalServiceImpl implements TechnicienPortalService {
         verifierAccesIntervention(ordreReparation, technicien);
     }
 
+    @Override
+    @Transactional
+    public void signalerFinTravaux(Technicien technicien, Long ordreReparationId) {
+        OrdreReparation ordre = ordreReparationRepository.findByIdForOrdreTravailCreation(ordreReparationId)
+                .orElseThrow(() -> new BadRequestException("Ordre de réparation introuvable."));
+        var ordreTravail = ordreTravailRepository.findByOrdreReparationId(ordreReparationId)
+                .orElseThrow(() -> new BadRequestException("Ordre de travail introuvable."));
+        if (!estAffecteAuxTravaux(ordre, technicien)
+                && ordreTravail.getLignesTechniciens().stream().noneMatch(ligne ->
+                        ligne.getTechnicien() != null && ligne.getTechnicien().getId().equals(technicien.getId()))) {
+            throw new AccessDeniedException("Vous n'êtes pas affecté aux travaux de cet ordre.");
+        }
+
+        String contenu = "Fin des travaux signalée par le technicien.";
+        if (remarqueDiagnosticRepository.existsByOrdreReparationIdAndTechnicienIdAndContenu(
+                ordreReparationId, technicien.getId(), contenu)) {
+            return;
+        }
+        if (ordreTravail.getStatut() == StatutOrdreTravail.TERMINE
+                || ordre.getStatut() != StatutOrdreReparation.ORDRE_DE_TRAVAIL) {
+            throw new BadRequestException("La fin des travaux peut être signalée pendant la réparation.");
+        }
+        ordreReparationService.addRemarqueDiagnostic(ordreReparationId, technicien, contenu);
+    }
+
     private void verifierAccesIntervention(OrdreReparation ordreReparation, Technicien technicien) {
         verifierTechnicienAssigne(ordreReparation, technicien);
         
@@ -278,8 +311,12 @@ public class TechnicienPortalServiceImpl implements TechnicienPortalService {
      */
     private void verifierTechnicienAssigne(OrdreReparation ordreReparation, Technicien technicien) {
         boolean assigne = estAffecteAuDiagnostic(ordreReparation.getDiagnostic(), technicien.getId())
-                || (ordreReparation.getTechniciensReparation() != null && ordreReparation.getTechniciensReparation().stream()
-                .anyMatch(t -> t.getId().equals(technicien.getId())));
+                || estAffecteAuxTravaux(ordreReparation, technicien)
+                || ordreTravailRepository.findByOrdreReparationId(ordreReparation.getId())
+                        .map(ot -> ot.getLignesTechniciens().stream().anyMatch(ligne ->
+                                ligne.getTechnicien() != null
+                                && ligne.getTechnicien().getId().equals(technicien.getId())))
+                        .orElse(false);
         if (!assigne) {
             Diagnostic diag = diagnosticRepository.findByOrdreReparationId(ordreReparation.getId()).orElse(null);
             if (estAffecteAuDiagnostic(diag, technicien.getId())) {
@@ -287,6 +324,11 @@ public class TechnicienPortalServiceImpl implements TechnicienPortalService {
             }
             throw new AccessDeniedException("Vous n'êtes pas assigné à cet ordre de réparation");
         }
+    }
+
+    private boolean estAffecteAuxTravaux(OrdreReparation ordre, Technicien technicien) {
+        return ordre.getTechniciensReparation() != null && ordre.getTechniciensReparation().stream()
+                .anyMatch(t -> t.getId().equals(technicien.getId()));
     }
 
     private boolean estAffecteAuDiagnostic(Diagnostic diagnostic, Long technicienId) {

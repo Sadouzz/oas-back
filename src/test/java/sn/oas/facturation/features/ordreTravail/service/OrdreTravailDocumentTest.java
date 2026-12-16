@@ -169,7 +169,10 @@ class OrdreTravailDocumentTest {
                     return doc;
                 });
 
-        MockMultipartFile file = new MockMultipartFile("file", "piece_cassee.png", "image/png", "dummy".getBytes());
+        byte[] minimalPngHeader = new byte[] {
+                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
+        };
+        MockMultipartFile file = new MockMultipartFile("file", "piece_cassee.png", "image/png", minimalPngHeader);
 
         DocumentOrdreTravailResponseDto response = service.uploadDocument(1L, file, null, "Photo pièce cassée");
 

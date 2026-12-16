@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.bonDeSortie.data.entity.BonDeSortie;
 import sn.oas.facturation.features.bonDeSortie.data.entity.LigneBonDeSortiePiece;
@@ -96,17 +97,17 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
             throw new IllegalArgumentException("Le véhicule ne correspond pas au client");
         }
 
-        OrdreTravail ot = request.ordreTravailId() == null ? null : ordreTravailRepository.findByIdForUpdate(request.ordreTravailId())
+        OrdreTravail ot = request.ordreTravailId() == null ? null : ordreTravailRepository.findByIdForUpdate(request.ordreTravailId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new IllegalArgumentException("Ordre de travail introuvable"));
         OrdreReparation fiche = request.ordreReparationId() != null
-                ? ordreReparationRepository.findById(request.ordreReparationId())
+                ? ordreReparationRepository.findById(request.ordreReparationId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new IllegalArgumentException("Ordre de réparation introuvable"))
                 : ot != null ? ot.getOrdreReparation() : ordreReparationRepository
                     .findFirstByVehiculeIdAndStatutNotIn(vehicule.getId(), List.of(StatutOrdreReparation.LIVRE))
                     .orElseThrow(() -> new IllegalArgumentException("Un ordre de réparation actif est obligatoire pour créer un bon de sortie"));
         if (ot == null && fiche != null) {
             ot = ordreTravailRepository.findByOrdreReparationId(fiche.getId())
-                    .map(ordre -> ordreTravailRepository.findByIdForUpdate(ordre.getId())
+                    .map(ordre -> ordreTravailRepository.findByIdForUpdate(ordre.getId()).map(GarageAccess::inCurrentGarage)
                             .orElseThrow(() -> new IllegalArgumentException("Ordre de travail introuvable")))
                     .orElse(null);
         }
@@ -150,7 +151,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                         .filter(b -> b.getStatut() == StatutBon.EN_ATTENTE)
                         .findFirst().orElse(null);
                 if (candidatNonLie != null) {
-                    bon = bonDeSortieRepository.findByIdForUpdate(candidatNonLie.getId()).orElse(null);
+                    bon = bonDeSortieRepository.findByIdForUpdate(candidatNonLie.getId()).map(GarageAccess::inCurrentGarage).orElse(null);
                     if (bon != null) {
                         entityManager.refresh(bon, LockModeType.PESSIMISTIC_WRITE);
                         if (bon.getStatut() == StatutBon.VALIDE) {
@@ -211,7 +212,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                         prix = ligneReq.getEffectivePrix() != null ? ligneReq.getEffectivePrix() : 0.0;
                     }
                 } else {
-                    piece = pieceDetacheRepository.findById(ligneReq.pieceId())
+                    piece = pieceDetacheRepository.findById(ligneReq.pieceId()).map(GarageAccess::inCurrentGarage)
                             .orElseThrow(() -> new IllegalArgumentException("Pièce introuvable avec l'id : " + ligneReq.pieceId()));
                     piece = (PieceDetache) org.hibernate.Hibernate.unproxy(piece);
                     designation = (ligneReq.designation() != null && !ligneReq.designation().isBlank())
@@ -336,7 +337,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                 if (pdp != null) {
                     if (pdpVerrouillees.add(pdp.getId())) {
                         Long pdpId = pdp.getId();
-                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId)
+                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId).map(GarageAccess::inCurrentGarage)
                                 .orElseThrow(() -> new IllegalArgumentException("Pièce introuvable avec l'id : " + pdpId));
                         entityManager.refresh(pieceVerrouillee, LockModeType.PESSIMISTIC_WRITE);
                         pdp = resolvePDP(pieceVerrouillee);
@@ -509,7 +510,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
         }
         validerRequest(request);
 
-        BonDeSortie bon = bonDeSortieRepository.findByIdForUpdate(id)
+        BonDeSortie bon = bonDeSortieRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new IllegalArgumentException("Bon de sortie introuvable avec l'id : " + id));
         entityManager.refresh(bon, LockModeType.PESSIMISTIC_WRITE);
 
@@ -518,7 +519,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
         }
 
         if (bon.getOrdreTravail() != null) {
-            ordreTravailRepository.findByIdForUpdate(bon.getOrdreTravail().getId())
+            ordreTravailRepository.findByIdForUpdate(bon.getOrdreTravail().getId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new IllegalArgumentException("Ordre de travail introuvable"));
         }
 
@@ -539,7 +540,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                 if (pdp != null && ligne.getQuantite() != null && ligne.getQuantite() > 0) {
                     Long pdpId = pdp.getId();
                     if (pdpRestitueesVerrouillees.add(pdpId)) {
-                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId)
+                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId).map(GarageAccess::inCurrentGarage)
                                 .orElseThrow(() -> new IllegalArgumentException("Pièce introuvable avec l'id : " + pdpId));
                         entityManager.refresh(pieceVerrouillee, LockModeType.PESSIMISTIC_WRITE);
                         pdp = resolvePDP(pieceVerrouillee);
@@ -615,7 +616,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                         prix = ligneReq.getEffectivePrix() != null ? ligneReq.getEffectivePrix() : 0.0;
                     }
                 } else {
-                    piece = pieceDetacheRepository.findById(ligneReq.pieceId())
+                    piece = pieceDetacheRepository.findById(ligneReq.pieceId()).map(GarageAccess::inCurrentGarage)
                             .orElseThrow(() -> new IllegalArgumentException("Pièce introuvable avec l'id : " + ligneReq.pieceId()));
                     piece = (PieceDetache) org.hibernate.Hibernate.unproxy(piece);
                     designation = (ligneReq.designation() != null && !ligneReq.designation().isBlank())
@@ -704,7 +705,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                 if (pdp != null) {
                     Long pdpId = pdp.getId();
                     if (nouvellesPdpVerrouillees.add(pdpId)) {
-                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId)
+                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId).map(GarageAccess::inCurrentGarage)
                                 .orElseThrow(() -> new IllegalArgumentException("Pièce introuvable avec l'id : " + pdpId));
                         entityManager.refresh(pieceVerrouillee, LockModeType.PESSIMISTIC_WRITE);
                         pdp = resolvePDP(pieceVerrouillee);
@@ -774,10 +775,10 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
     public BonDeSortie valider(Long id) {
         BonDeSortie bon = getById(id);
         if (bon.getOrdreTravail() != null) {
-            ordreTravailRepository.findByIdForUpdate(bon.getOrdreTravail().getId())
+            ordreTravailRepository.findByIdForUpdate(bon.getOrdreTravail().getId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new IllegalArgumentException("Ordre de travail introuvable"));
         }
-        bon = bonDeSortieRepository.findByIdForUpdate(id)
+        bon = bonDeSortieRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new IllegalArgumentException("Bon de sortie introuvable"));
         entityManager.refresh(bon, LockModeType.PESSIMISTIC_WRITE);
         Agent agentValidateur = getAgentConnecte();
@@ -817,7 +818,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                 if (pdp != null) {
                     Long pdpId = pdp.getId();
                     if (!pdpEntities.containsKey(pdpId)) {
-                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId)
+                        PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId).map(GarageAccess::inCurrentGarage)
                                 .orElseThrow(() -> new IllegalArgumentException("Pièce introuvable en stock avec l'id : " + pdpId));
                         entityManager.refresh(pieceVerrouillee, LockModeType.PESSIMISTIC_WRITE);
                         PDP pdpVerrouille = resolvePDP(pieceVerrouillee);
@@ -1011,10 +1012,10 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
         // Garder le même ordre de verrouillage que la création et la validation
         // (OT puis BS) empêche un retour concurrent de passer après validation.
         if (bon.getOrdreTravail() != null) {
-            ordreTravailRepository.findByIdForUpdate(bon.getOrdreTravail().getId())
+            ordreTravailRepository.findByIdForUpdate(bon.getOrdreTravail().getId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new IllegalArgumentException("Ordre de travail introuvable"));
         }
-        bon = bonDeSortieRepository.findByIdForUpdate(id)
+        bon = bonDeSortieRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new IllegalArgumentException("Bon de sortie introuvable avec l'id : " + id));
         entityManager.refresh(bon, LockModeType.PESSIMISTIC_WRITE);
         Agent agentConnecte = getAgentConnecte();
@@ -1041,7 +1042,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
 
         if (pdp != null) {
             Long pdpId = pdp.getId();
-            PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId)
+            PieceDetache pieceVerrouillee = pieceDetacheRepository.findByIdForUpdate(pdpId).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new IllegalArgumentException("Pièce introuvable avec l'id : " + pdpId));
             entityManager.refresh(pieceVerrouillee, LockModeType.PESSIMISTIC_WRITE);
             pdp = resolvePDP(pieceVerrouillee);
@@ -1145,7 +1146,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
 
     @Override
     public BonDeSortie getById(Long id) {
-        return bonDeSortieRepository.findById(id)
+        return bonDeSortieRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Bon de sortie introuvable avec l'id : " + id));
     }
 
@@ -1405,7 +1406,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
     }
 
     private PDP getPDP(Long pieceId) {
-        PieceDetache piece = pieceDetacheRepository.findById(pieceId)
+        PieceDetache piece = pieceDetacheRepository.findById(pieceId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Pièce introuvable avec l'id : " + pieceId));
         piece = (PieceDetache) org.hibernate.Hibernate.unproxy(piece);
         if (!(piece instanceof PDP pdp)) {

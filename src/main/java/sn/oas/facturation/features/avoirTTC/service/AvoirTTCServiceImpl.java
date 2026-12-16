@@ -4,6 +4,9 @@ import com.lowagie.text.*;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import sn.oas.facturation.features.user.service.GarageAccess;
+import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
+import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -29,7 +32,6 @@ import sn.oas.facturation.features.facture.data.enums.StatutPaiement;
 import sn.oas.facturation.features.facture.repository.FactureRepository;
 import sn.oas.facturation.features.fiscal.service.FiscalConfigurationService;
 import sn.oas.facturation.features.garage.data.entity.Garage;
-import sn.oas.facturation.features.garage.repository.GarageRepository;
 import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
 import sn.oas.facturation.features.pdfGenerator.service.OasBrandedPdfPageEvent;
 import sn.oas.facturation.features.pdfGenerator.service.PdfLayout;
@@ -41,6 +43,7 @@ import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 import sn.oas.facturation.shared.OrdreAffichageLignes;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
 import sn.oas.facturation.shared.documentNumber.DocumentType;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.exception.BadRequestException;
 import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 
@@ -59,7 +62,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     private final AvoirTTCRepository avoirTTCRepository;
     private final FactureRepository factureRepository;
     private final UserRepository userRepository;
-    private final GarageRepository garageRepository;
+    private final GarageContextResolver garageContextResolver;
     private final DocumentNumberGeneratorService documentNumberGeneratorService;
     private final HtmlToPdfService htmlToPdfService;
     private final FiscalConfigurationService fiscalConfigurationService;
@@ -76,26 +79,6 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
         return null;
     }
 
-    private Garage getGarageConnecte(Agent agent) {
-        if (agent != null && agent.getGarage() != null) {
-            return agent.getGarage();
-        }
-        var attributes = (org.springframework.web.context.request.ServletRequestAttributes)
-                org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-        if (attributes != null) {
-            String garageIdHeader = attributes.getRequest().getHeader("X-Garage-ID");
-            if (garageIdHeader != null && !garageIdHeader.isEmpty()) {
-                try {
-                    Garage g = garageRepository.findById(Long.parseLong(garageIdHeader)).orElse(null);
-                    if (g != null) return g;
-                } catch (Exception ignored) {}
-            }
-        }
-        Garage g = documentNumberGeneratorService.getCurrentGarage();
-        if (g != null) return g;
-        return garageRepository.findAll().stream().findFirst().orElse(null);
-    }
-
     @Override
     @Transactional
     public AvoirTTC create(AvoirTTCCreateRequest request) {
@@ -103,14 +86,14 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
             throw new BadRequestException("L'identifiant de la facture d'origine est obligatoire pour créer un avoir TTC.");
         }
 
-        Facture facture = factureRepository.findByIdForPaiement(request.getFactureId())
+        Facture facture = factureRepository.findByIdForPaiement(request.getFactureId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + request.getFactureId()));
         if (facture.getStatut() == StatutFacturation.ANNULEE) {
             throw new BadRequestException("Impossible de créer un avoir sur une facture annulée.");
         }
 
         Agent agent = getAgentConnecte();
-        Garage garage = facture.getGarage() != null ? facture.getGarage() : getGarageConnecte(agent);
+        Garage garage = facture.getGarage() != null ? facture.getGarage() : garageContextResolver.resolveCurrentGarage();
         Client client = avoirRetourSupport.resolveClient(facture);
         Vehicule vehicule = avoirRetourSupport.resolveVehicule(facture);
         Double kilometrage = request.getKilometrage() != null
@@ -215,7 +198,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
         if (request == null) {
             throw new BadRequestException("Le contenu de la modification de l'avoir TTC est obligatoire.");
         }
-        AvoirTTC avoir = avoirTTCRepository.findById(id)
+        AvoirTTC avoir = avoirTTCRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
         if (avoir.getStatut() == StatutFacturation.ANNULEE) {
             throw new BadRequestException("Impossible de modifier un avoir annulé.");
@@ -223,7 +206,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
         if (avoir.getFacture() == null) {
             throw new BadRequestException("L'avoir " + avoir.getNumero() + " n'est rattaché à aucune facture.");
         }
-        Facture facture = factureRepository.findByIdForPaiement(avoir.getFacture().getId())
+        Facture facture = factureRepository.findByIdForPaiement(avoir.getFacture().getId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + avoir.getFacture().getId()));
         if (facture.getDateValidation() != null) {
             throw new BadRequestException("Impossible de modifier un avoir rattaché à une facture déjà validée ("
@@ -253,9 +236,8 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     @Override
     @Transactional(readOnly = true)
     public List<AvoirTTC> getByFactureId(Long factureId) {
-        if (!factureRepository.existsById(factureId)) {
-            throw new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId);
-        }
+        factureRepository.findById(factureId).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
         return avoirTTCRepository.findByFactureIdOrderByDateCreationDesc(factureId);
     }
 
@@ -268,7 +250,7 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     @Override
     @Transactional(readOnly = true)
     public DocumentRetournableResponseDto getLignesRetournables(Long factureId, Long exclureAvoirId) {
-        Facture facture = factureRepository.findById(factureId)
+        Facture facture = factureRepository.findById(factureId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
         // En modification, l'avoir édité est exclu : ses quantités redeviennent disponibles.
         List<AvoirTTC> avoirs = avoirTTCRepository.findByFactureIdOrderByDateCreationDesc(factureId).stream()
@@ -308,8 +290,8 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     @Override
     @Transactional(readOnly = true)
     public AvoirTTC getById(Long id) {
-        return avoirTTCRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
+        return avoirTTCRepository.findById(id).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
     }
 
     @Override
@@ -347,11 +329,11 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     @Override
     @Transactional
     public void delete(Long id) {
-        AvoirTTC avoir = avoirTTCRepository.findById(id)
+        AvoirTTC avoir = avoirTTCRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
 
         Facture facture = avoir.getFacture() != null
-                ? factureRepository.findByIdForPaiement(avoir.getFacture().getId()).orElse(null)
+                ? factureRepository.findByIdForPaiement(avoir.getFacture().getId()).map(GarageAccess::inCurrentGarage).orElse(null)
                 : null;
         if (facture != null && facture.getDateValidation() != null) {
             throw new BadRequestException("Impossible de supprimer un avoir rattaché à une facture déjà validée ("
@@ -400,8 +382,8 @@ public class AvoirTTCServiceImpl implements AvoirTTCService {
     public byte[] generatePdf(Long id, String layoutKey) {
         String layout = PdfLayout.normalize(layoutKey);
         boolean withHeader = PdfLayout.AVEC_ENTETE.equals(layout);
-        AvoirTTC a = avoirTTCRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
+        AvoirTTC a = avoirTTCRepository.findById(id).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Avoir TTC non trouvé avec l'id : " + id));
 
         Vehicule templateVehicle = avoirRetourSupport.resolveVehicule(a);
         Client templateClient = avoirRetourSupport.resolveClient(a);

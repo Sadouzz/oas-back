@@ -15,6 +15,7 @@ import sn.oas.facturation.features.notification.service.EmailService;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -34,18 +35,25 @@ class FicheAtelierEnvoiServiceTest {
     void figeLePdfPuisEnvoieLEmail() {
         FicheAtelier fiche = FicheAtelier.builder().id(7L).numero("FA-7")
                 .client(Client.builder().firstName("Awa").email("client@example.test").build()).build();
+        byte[] pdf = "%PDF-fiche".getBytes(StandardCharsets.US_ASCII);
+        byte[] conditions = "%PDF-conditions".getBytes(StandardCharsets.US_ASCII);
         when(repository.findById(7L)).thenReturn(Optional.of(fiche));
         when(pdfRepository.existsById(7L)).thenReturn(false);
         when(pdfService.generer(7L)).thenReturn(PDF);
-        when(pdfService.genererFicheEmail(7L)).thenReturn(PDF);
-        when(pdfService.genererConditionsEmail(7L)).thenReturn(PDF);
-        when(clientEmailTemplateService.ficheAtelier(any(), any(), any())).thenReturn("<p>ok</p>");
+        when(pdfService.genererFicheEmail(7L)).thenReturn(pdf);
+        when(pdfService.genererConditionsEmail(7L)).thenReturn(conditions);
+        when(clientEmailTemplateService.ficheAtelier("Awa", "FA-7", "—")).thenReturn("<html>fiche</html>");
 
         service.apresCreation(new FicheAtelierCreee(7L));
 
         verify(pdfRepository).save(any(FicheAtelierPdf.class));
-        verify(emailService).sendHtmlEmailWithAttachments(eq("client@example.test"), contains("FA-7"),
-                eq("<p>ok</p>"), anyList());
+        verify(emailService).sendHtmlEmailWithAttachments(eq("client@example.test"),
+                contains("FA-7"), eq("<html>fiche</html>"), argThat(attachments ->
+                        attachments.size() == 2
+                                && attachments.get(0).name().equals("Fiche-Atelier-FA-7.pdf")
+                                && attachments.get(0).data() == pdf
+                                && attachments.get(1).name().equals("Conditions-generales-FA-7.pdf")
+                                && attachments.get(1).data() == conditions));
     }
 
     @Test

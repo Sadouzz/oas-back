@@ -44,6 +44,7 @@ public class FactureAcheteeController {
     private final FactureAcheteeService service;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('PURCHASED_INVOICE_READ')")
     @Operation(summary = "Lister les factures achetées d'un mois (YYYY-MM)")
     public ResponseEntity<Page<FactureAcheteeResponse>> listByMonth(
             @Parameter(description = "Mois au format YYYY-MM (défaut : mois courant)")
@@ -55,6 +56,7 @@ public class FactureAcheteeController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("@garageAccess.allowed('PURCHASED_INVOICE_CREATE')")
     @Operation(summary = "Ajouter une facture achetée")
     public ResponseEntity<FactureAcheteeResponse> create(@Valid @RequestBody FactureAcheteeRequest request) {
         return new ResponseEntity<>(FactureAcheteeResponse.from(service.create(request)), HttpStatus.CREATED);
@@ -83,6 +85,7 @@ public class FactureAcheteeController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PURCHASED_INVOICE_DELETE')")
     @Operation(summary = "Supprimer une facture achetée")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);

@@ -38,10 +38,12 @@ public class JwtUtil {
                 .signWith(key)
                 .compact();
     }
-    // Generate JWT Refresh token (7 days)
-    public String generateRefreshToken(String username) {
+    // Generate one identified refresh token in a revocable family.
+    public String generateRefreshToken(String username, String tokenId, String familyId) {
         return Jwts.builder()
                 .subject(username)
+                .id(tokenId)
+                .claim("family_id", familyId)
                 .claim("token_type", "refresh")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtRefreshExpirationMs))
@@ -105,11 +107,26 @@ public class JwtUtil {
         return validateJwtToken(token) && "access".equals(getTokenType(token));
     }
 
-    /** Accept pre-type refresh tokens only for migration; typed access tokens are rejected. */
+    /** Only refresh tokens issued with rotation metadata can be renewed. */
     public boolean isRefreshToken(String token) {
         if (!validateJwtToken(token)) return false;
-        String tokenType = getTokenType(token);
-        return tokenType == null || "refresh".equals(tokenType);
+        Claims claims = getClaims(token);
+        return "refresh".equals(claims.get("token_type", String.class))
+                && claims.getId() != null
+                && claims.get("family_id", String.class) != null;
+    }
+
+    public String getRefreshTokenId(String token) {
+        return getClaims(token).getId();
+    }
+
+    public String getRefreshTokenFamilyId(String token) {
+        return getClaims(token).get("family_id", String.class);
+    }
+
+    private Claims getClaims(String token) {
+        return Jwts.parser().verifyWith(key).build()
+                .parseSignedClaims(token).getPayload();
     }
 
     private String getTokenType(String token) {

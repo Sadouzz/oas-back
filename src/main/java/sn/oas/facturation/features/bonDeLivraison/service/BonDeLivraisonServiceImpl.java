@@ -20,6 +20,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.bonDeLivraison.data.entity.BonDeLivraison;
 import sn.oas.facturation.features.bonDeLivraison.dto.BonDeLivraisonCreateRequest;
 import sn.oas.facturation.features.bonDeLivraison.dto.BonDeLivraisonFactureRequest;
@@ -212,14 +213,14 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
     @Override
     @Transactional(readOnly = true)
     public List<BonDeSortieDisponibleResponse> bonsDeSortieDisponibles(Long ordreId) {
-        orRepository.findById(ordreId).orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable."));
+        orRepository.findById(ordreId).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable."));
         return bsRepository.trouverDisponiblesParOrdreEtStatut(ordreId, StatutBon.VALIDE);
     }
 
     @Override
     @Transactional(readOnly = true)
     public BonDeLivraisonOrdreContextResponse contexteOrdre(Long ordreId) {
-        OrdreReparation ordre = orRepository.findById(ordreId)
+        OrdreReparation ordre = orRepository.findById(ordreId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable."));
         var bons = bsRepository.trouverDisponiblesParOrdreEtStatut(ordreId, StatutBon.VALIDE);
         var bon = repository.findByOrdreReparationId(ordreId).orElse(null);
@@ -235,7 +236,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
     @Override
     @Transactional
     public BonDeLivraisonResponse create(BonDeLivraisonCreateRequest req) {
-        OrdreReparation ordre = orRepository.findByIdForFacturation(req.getOrdreReparationId())
+        OrdreReparation ordre = orRepository.findByIdForFacturation(req.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable."));
         if (repository.existsByOrdreReparationId(ordre.getId())) {
             throw new BadRequestException("Un bon de livraison existe déjà pour cet ordre de réparation.");
@@ -547,7 +548,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
     @Transactional
     public Facture creerFactureDepuisOrdre(Long ordreId, BonDeLivraisonFactureRequest request) {
         String modePaiement = FacturePaymentMode.normalize(request == null ? null : request.getModePaiement());
-        OrdreReparation ordre = orRepository.findByIdForFacturation(ordreId)
+        OrdreReparation ordre = orRepository.findByIdForFacturation(ordreId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable."));
         BonDeLivraison bl = repository.findByOrdreReparationId(ordre.getId()).orElse(null);
         Facture factureExistante = factureRepository.findFirstByOrdreReparationId(ordre.getId()).orElse(null);
@@ -568,7 +569,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
                 createRequest.setRemarque(request.getRemarque());
             }
             BonDeLivraisonResponse created = create(createRequest);
-            bl = repository.findById(created.getId())
+            bl = repository.findById(created.getId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Le bon de livraison créé est introuvable."));
         }
         return convertirEnFacture(bl.getId(), request);
@@ -583,7 +584,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
     @Override
     @Transactional
     public Facture convertirEnFacture(Long id, BonDeLivraisonFactureRequest request) {
-        BonDeLivraison bl = repository.findByIdForConversion(id).orElseThrow(() -> new ResourceNotFoundException("Bon de livraison introuvable."));
+        BonDeLivraison bl = repository.findByIdForConversion(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new ResourceNotFoundException("Bon de livraison introuvable."));
 
         OrdreReparation ordre = bl.getOrdreReparation();
         if (ordre == null && bl.getOrdreTravail() != null && bl.getOrdreTravail().getOrdreReparation() != null) {
@@ -695,7 +696,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
     @Override
     @Transactional
     public NoteDePrix convertirEnNoteDePrix(Long id, BonDeLivraisonFactureRequest request) {
-        BonDeLivraison bl = repository.findByIdForConversion(id).orElseThrow(() -> new ResourceNotFoundException("Bon de livraison introuvable."));
+        BonDeLivraison bl = repository.findByIdForConversion(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new ResourceNotFoundException("Bon de livraison introuvable."));
 
         OrdreReparation ordre = bl.getOrdreReparation();
         if (ordre == null && bl.getOrdreTravail() != null && bl.getOrdreTravail().getOrdreReparation() != null) {
@@ -837,7 +838,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
     }
 
     private BonDeLivraison find(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Bon de livraison introuvable."));
+        return repository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new ResourceNotFoundException("Bon de livraison introuvable."));
     }
 
     private Agent currentAgent() {

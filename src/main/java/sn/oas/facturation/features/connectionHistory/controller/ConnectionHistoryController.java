@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,6 +25,7 @@ public class ConnectionHistoryController {
     private final ConnectionHistoryService connectionHistoryService;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('LOGIN_HISTORY_READ')")
     @Operation(summary = "Lister l'historique des connexions ou rechercher par mot-clé avec pagination")
     public ResponseEntity<Page<ConnectionHistoryResponse>> getConnectionHistory(
             @RequestParam(required = false) String keyword,
@@ -38,6 +40,7 @@ public class ConnectionHistoryController {
     }
 
     @GetMapping("/all")
+    @PreAuthorize("@garageAccess.allowed('LOGIN_HISTORY_READ')")
     @Operation(summary = "Récupérer l'historique de toutes les connexions sans pagination")
     public ResponseEntity<List<ConnectionHistoryResponse>> getAllConnectionHistory() {
         return ResponseEntity.ok(connectionHistoryService.getAllConnectionHistory().stream()

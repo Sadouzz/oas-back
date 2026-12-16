@@ -21,6 +21,7 @@ import sn.oas.facturation.features.user.data.entity.User;
 import sn.oas.facturation.features.user.data.enums.TypeUser;
 import sn.oas.facturation.features.vehicule.service.VehiculeService;
 import sn.oas.facturation.shared.exception.ResourceNotFoundException;
+import sn.oas.facturation.shared.validation.PasswordPolicy;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +29,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Service
@@ -40,6 +44,16 @@ public class ClientServiceImpl implements ClientService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final CompteClientRepository compteClientRepository;
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> getVehicleCounts(Collection<Long> clientIds) {
+        if (clientIds == null || clientIds.isEmpty()) return Map.of();
+        return clientRepository.countVehiculesByClientIds(clientIds).stream()
+                .collect(Collectors.toMap(
+                        ClientRepository.VehicleCountProjection::getClientId,
+                        count -> Math.toIntExact(count.getVehicleCount())));
+    }
 
     @Override
     public Page<Client> getAllClients(int page, int size) {
@@ -90,9 +104,16 @@ public class ClientServiceImpl implements ClientService {
         String matricule = generateMatricule();
 
         // 2. Définir mot de passe sécurisé (fourni ou généré)
-        String rawPassword = (request.password() != null && !request.password().trim().isEmpty())
-                ? request.password()
-                : UUID.randomUUID().toString().substring(0, 8);
+        String rawPassword;
+        if (request.password() != null && !request.password().isBlank()) {
+            PasswordPolicy.validate(request.password());
+            rawPassword = request.password();
+        } else {
+            // This account is created without a user-chosen credential; use a
+            // sufficiently long random secret rather than the former 8 characters.
+            rawPassword = UUID.randomUUID().toString();
+        }
+        PasswordPolicy.validate(rawPassword);
 
         // 3. Créer l'entité Client
         Client client = Client.builder()

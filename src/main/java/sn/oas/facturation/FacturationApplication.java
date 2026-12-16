@@ -8,9 +8,11 @@ import org.springframework.context.annotation.Bean;
 
 //@EnableCaching
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @EnableAsync
+@EnableScheduling
 public class FacturationApplication {
 
 	public static void main(String[] args) {

@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
@@ -30,24 +31,28 @@ public class FactureController {
     private final FactureService factureService;
     private final ClientService clientService;
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_CREATE')")
     @PostMapping("/creer")
     @Operation(summary = "Créer une nouvelle facture à partir d'une fiche atelier")
     public ResponseEntity<FactureResponse> createFacture(@RequestBody FactureCreateRequest request) {
         return new ResponseEntity<>(FactureResponse.from(factureService.createFacture(request)), HttpStatus.CREATED);
     }
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_READ')")
     @GetMapping("/{id}")
     @Operation(summary = "Récupérer une facture par son ID")
     public ResponseEntity<FactureResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(FactureResponse.from(factureService.getById(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_VALIDATE')")
     @PostMapping("/{id}/valider")
     @Operation(summary = "Valider une facture entièrement payée")
     public ResponseEntity<FactureResponse> valider(@PathVariable Long id) {
         return ResponseEntity.ok(FactureResponse.from(factureService.valider(id)));
     }
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_READ')")
     @GetMapping
     @Operation(summary = "Récupérer toutes les factures ou rechercher avec filtres et pagination")
     public ResponseEntity<Page<FactureListResponse>> getAll(
@@ -73,12 +78,14 @@ public class FactureController {
                 .map(FactureListResponse::from));
     }
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_READ')")
     @GetMapping("/search")
     @Operation(summary = "Rechercher des factures")
     public ResponseEntity<List<FactureListResponse>> search(@RequestParam String keyword) {
         return ResponseEntity.ok(factureService.search(keyword).stream().map(FactureListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_READ')")
     @GetMapping("/recent")
     @Operation(summary = "Récupérer les factures récentes")
     public ResponseEntity<List<FactureListResponse>> getRecent() {
@@ -92,6 +99,7 @@ public class FactureController {
         return ResponseEntity.ok(factureService.getClientFactures(client).stream().map(FactureListResponse::from).toList());
     }
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_DELETE')")
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer une facture")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
@@ -99,6 +107,7 @@ public class FactureController {
         return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("@garageAccess.allowed('INVOICE_READ')")
     @GetMapping("/{id}/pdf")
     @Operation(summary = "Générer le PDF d'une facture")
     public ResponseEntity<byte[]> generatePdf(@PathVariable Long id, @RequestParam(required = false) String layoutKey) {

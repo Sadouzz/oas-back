@@ -1,10 +1,14 @@
 package sn.oas.facturation.features.fournisseur.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import sn.oas.facturation.features.fournisseur.data.entity.Fournisseur;
 import sn.oas.facturation.features.fournisseur.dto.FournisseurListResponse;
@@ -20,6 +24,7 @@ public class FournisseurController {
     private final FournisseurService fournisseurService;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_READ')")
     @Operation(summary = "Lister tous les fournisseurs ou rechercher par mot-clé")
     public ResponseEntity<Page<FournisseurListResponse>> getFournisseurs(
             @RequestParam(required = false) String keyword,
@@ -32,67 +37,79 @@ public class FournisseurController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_READ')")
     @Operation(summary = "Récupérer un fournisseur par son ID")
     public ResponseEntity<?> getFournisseurById(@PathVariable Long id){
-        try {
-            return ResponseEntity.ok(fournisseurService.getFournisseurById(id));
-        } catch (RuntimeException e) {
-            throw new RuntimeException(e);
-        }
+        return ResponseEntity.ok(fournisseurService.getFournisseurById(id));
     }
 
     @PostMapping({"", "/create"})
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_CREATE')")
     @Operation(summary = "Créer un nouveau fournisseur")
     public ResponseEntity<?> addFournisseur(@RequestBody FournisseurRequest request){
         try {
             Fournisseur fournisseur = fournisseurService.createFournisseur(request);
             return ResponseEntity.ok(fournisseur);
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_UPDATE')")
     @Operation(summary = "Mettre à jour un fournisseur")
     public ResponseEntity<?> updateFournisseur(@PathVariable Long id, @RequestBody FournisseurRequest request){
         try {
             Fournisseur fournisseur = fournisseurService.updateFournisseur(id,request);
             return ResponseEntity.ok(fournisseur);
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_DELETE')")
     @Operation(summary = "Supprimer un fournisseur")
     public ResponseEntity<?> deleteFournisseur(@PathVariable Long id){
         try {
             fournisseurService.deleteFournisseur(id);
             return ResponseEntity.ok("Fournisseur supprimé avec succes");
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
     @PatchMapping("/{id}/archive")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_ARCHIVE')")
     @Operation(summary = "Archiver un fournisseur")
     public ResponseEntity<?> archiveFournisseur(@PathVariable Long id){
         try {
             fournisseurService.archiveFournisseur(id);
             return ResponseEntity.ok("Fournisseur archivé avec succes");
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 
     @PatchMapping("/{id}/unarchive")
+    @PreAuthorize("@garageAccess.allowed('SUPPLIER_ARCHIVE')")
     @Operation(summary = "Désarchiver un fournisseur")
     public ResponseEntity<?> unarchiveFournisseur(@PathVariable Long id){
         try {
             fournisseurService.unarchiveFournisseur(id);
             return ResponseEntity.ok("Fournisseur désararchivé avec succes");
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiErrorMessages.publicMessage(e));
         }
     }
 }

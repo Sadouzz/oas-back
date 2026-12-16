@@ -35,6 +35,7 @@ public class AvoirTvaAcheteeController {
     private final AvoirTvaAcheteeService service;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('PURCHASED_VAT_CREDIT_READ')")
     @Operation(summary = "Lister les avoirs TVA achetée d'un mois (YYYY-MM)")
     public ResponseEntity<Page<AvoirTvaAcheteeResponse>> listByMonth(
             @Parameter(description = "Mois au format YYYY-MM (défaut : mois courant)")
@@ -46,12 +47,14 @@ public class AvoirTvaAcheteeController {
     }
 
     @PostMapping
+    @PreAuthorize("@garageAccess.allowed('PURCHASED_VAT_CREDIT_CREATE')")
     @Operation(summary = "Ajouter un avoir TVA achetée")
     public ResponseEntity<AvoirTvaAcheteeResponse> create(@Valid @RequestBody AvoirTvaAcheteeRequest request) {
         return new ResponseEntity<>(AvoirTvaAcheteeResponse.from(service.create(request)), HttpStatus.CREATED);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('PURCHASED_VAT_CREDIT_DELETE')")
     @Operation(summary = "Supprimer un avoir TVA achetée")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);

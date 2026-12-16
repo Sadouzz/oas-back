@@ -18,18 +18,18 @@ public class VehicleTransferController {
     private final VehicleTransferService service;
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     public ResponseEntity<VehicleTransferRequestResponse> request(@Valid @RequestBody VehicleTransferRequestCreate request) {
         return ResponseEntity.accepted().body(service.request(request));
     }
     @GetMapping("/me")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+    @PreAuthorize("hasRole('CLIENT')")
     public List<VehicleTransferRequestResponse> myRequests() { return service.myRequests(); }
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_TRANSFER')")
     @GetMapping("/pending")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
     public List<VehicleTransferRequestResponse> pending() { return service.pendingRequests(); }
+    @PreAuthorize("@garageAccess.allowed('VEHICLE_TRANSFER')")
     @PostMapping("/{id}/decision")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER')")
     public VehicleTransferRequestResponse decide(@PathVariable Long id, @Valid @RequestBody VehicleTransferDecision decision) {
         return service.decide(id, decision);
     }

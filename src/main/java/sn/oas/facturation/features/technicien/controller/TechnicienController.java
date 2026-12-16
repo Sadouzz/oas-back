@@ -1,10 +1,13 @@
 package sn.oas.facturation.features.technicien.controller;
 
+import sn.oas.facturation.shared.exception.ApiErrorMessages;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
@@ -32,6 +35,7 @@ public class TechnicienController {
     private final TechnicienService technicienService;
 
     @GetMapping
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_READ')")
     @Operation(summary = "Lister tous les techniciens avec filtres optionnels (mot-clé, spécialité)")
     public ResponseEntity<Page<TechnicienListResponse>> getAllTechniciens(
             @RequestParam(required = false) String keyword,
@@ -52,47 +56,51 @@ public class TechnicienController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_READ')")
     @Operation(summary = "Récupérer un technicien par son ID")
     public ResponseEntity<?> getTechnicienById(@PathVariable Long id) {
         try {
             Technicien technicien = technicienService.getTechnicienById(id)
                     .orElseThrow(() -> new RuntimeException("Technicien non trouvé"));
-            return ResponseEntity.ok(technicien);
+            return ResponseEntity.ok(TechnicienListResponse.from(technicien));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
     @PostMapping({"", "/create"})
+    @PreAuthorize("hasAnyRole('SUPER_AGENT', 'MASTER') and @garageAccess.allowed('TECHNICIAN_CREATE')")
     @Operation(summary = "Créer un nouveau compte technicien")
     public ResponseEntity<?> createTechnicien(@RequestBody @Valid TechnicienRequest request) {
         try {
             technicienService.createTechnicien(request);
             return ResponseEntity.ok(Map.of("message", "Compte technicien créé avec succès !"));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_UPDATE')")
     @Operation(summary = "Mettre à jour un technicien")
     public ResponseEntity<?> updateTechnicien(@PathVariable Long id, @RequestBody @Valid TechnicienRequest request) {
         try {
             Technicien technicien = technicienService.updateTechnicien(id, request);
-            return ResponseEntity.ok(technicien);
+            return ResponseEntity.ok(TechnicienListResponse.from(technicien));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@garageAccess.allowed('TECHNICIAN_DELETE')")
     @Operation(summary = "Supprimer un technicien")
     public ResponseEntity<?> deleteTechnicien(@PathVariable Long id) {
         try {
             technicienService.deleteTechnicien(id);
             return ResponseEntity.ok(Map.of("message", "Technicien supprimé avec succès !"));
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("message", ApiErrorMessages.publicMessage(e)));
         }
     }
 }

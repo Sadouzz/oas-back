@@ -38,6 +38,9 @@ public class AuthController {
     @Value("${app.cookie.same-site:Lax}")
     private String cookieSameSite;
 
+    @Value("${app.jwt.refresh-expiration}")
+    private long refreshExpirationMs;
+
     @PostMapping("/signin")
     @Operation(summary = "Connexion avec jeton d'accès et cookie de renouvellement HttpOnly")
     public ResponseEntity<AuthResponse> signin(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
@@ -123,7 +126,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(secure)
                 .path("/")
-                .maxAge(7 * 24 * 60 * 60) // 7 jours
+                .maxAge(Math.max(0, refreshExpirationMs / 1000))
                 .sameSite(sameSite)
                 .build();
     }
@@ -143,6 +146,7 @@ public class AuthController {
     @PostMapping("/signout")
     @Operation(summary = "Déconnexion et suppression des cookies HttpOnly")
     public ResponseEntity<?> signout(HttpServletRequest request) {
+        authService.revokeRefreshToken(extractRefreshToken(request));
         ResponseCookie accessCookie = expiredCookie("accessToken", request);
         ResponseCookie legacyAccessCookie = expiredCookie("token", request);
         ResponseCookie refreshCookie = expiredCookie("refreshToken", request);
@@ -156,13 +160,9 @@ public class AuthController {
     @PostMapping("/signup")
     @Operation(summary = "Inscription d'un nouvel utilisateur")
     public ResponseEntity<?> signup(@RequestBody @jakarta.validation.Valid RegisterRequest request) {
-        // Un compte technicien n'est jamais créé par auto-inscription publique : uniquement
-        // via le endpoint staff protégé (TechnicienController / écran gestion/techniciens),
-        // qui passe par AuthServiceImpl.register() avec un appelant Agent authentifié.
-        // Rejet explicite ici en plus du garde-fou dans register() (défense en profondeur).
-        if (request.type() == TypeUser.TECHNICIEN) {
+        if (request.type() != TypeUser.CLIENT) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("message", "La création d'un compte technicien n'est pas autorisée via l'inscription publique."));
+                    .body(Map.of("message", "L'inscription publique est réservée aux clients."));
         }
         authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).build();

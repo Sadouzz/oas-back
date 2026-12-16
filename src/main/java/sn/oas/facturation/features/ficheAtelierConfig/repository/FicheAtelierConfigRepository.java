@@ -9,5 +9,5 @@ import java.util.Optional;
 @Repository
 public interface FicheAtelierConfigRepository extends JpaRepository<FicheAtelierConfig, Long> {
     Optional<FicheAtelierConfig> findByGarageId(Long garageId);
-    Optional<FicheAtelierConfig> findFirstByOrderByIdAsc();
+    Optional<FicheAtelierConfig> findByIdAndGarageId(Long id, Long garageId);
 }

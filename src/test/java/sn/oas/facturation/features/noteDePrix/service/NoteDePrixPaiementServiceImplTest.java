@@ -23,6 +23,7 @@ import sn.oas.facturation.features.piecedetache.repository.PieceMouvementReposit
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.vehicule.repository.VehiculeRepository;
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
 import sn.oas.facturation.shared.exception.BadRequestException;
 
 import java.math.BigDecimal;
@@ -47,6 +48,7 @@ class NoteDePrixPaiementServiceImplTest {
     @Mock DocumentNumberGeneratorService documentNumberGeneratorService;
     @Mock PieceMouvementRepository pieceMouvementRepository;
     @Mock GarageRepository garageRepository;
+    @Mock GarageContextResolver garageContextResolver;
     @Mock PaiementNoteDePrixRepository paiementNoteDePrixRepository;
     @Mock PortefeuilleClientService portefeuilleClientService;
 

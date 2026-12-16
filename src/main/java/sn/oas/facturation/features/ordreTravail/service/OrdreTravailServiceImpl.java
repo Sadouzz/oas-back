@@ -2,6 +2,7 @@ package sn.oas.facturation.features.ordreTravail.service;
 
 import com.cloudinary.Cloudinary;
 import org.springframework.web.multipart.MultipartFile;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.ordreTravail.data.entity.DocumentOrdreTravail;
 import sn.oas.facturation.features.ordreTravail.data.enums.TypeDocumentOt;
 import sn.oas.facturation.features.ordreTravail.dto.DocumentOrdreTravailRequestDto;
@@ -131,13 +132,13 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
 
         OrdreReparation ordreReparation = null;
         if (request.getOrdreReparationId() != null) {
-            ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId())
+            ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable : " + request.getOrdreReparationId()));
         }
 
         Proforma proforma = null;
         if (request.getProformaId() != null) {
-            proforma = proformaRepository.findById(request.getProformaId())
+            proforma = proformaRepository.findById(request.getProformaId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Proforma introuvable : " + request.getProformaId()));
         }
 
@@ -228,7 +229,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
 
         // Serialize creation attempts for the same OR. The second request then sees
         // and returns the OT created by the first one instead of creating a duplicate.
-        OrdreReparation or = ordreReparationRepository.findByIdForOrdreTravailCreation(ordreReparationId)
+        OrdreReparation or = ordreReparationRepository.findByIdForOrdreTravailCreation(ordreReparationId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable : " + ordreReparationId));
 
         // Vérifier si un ordre de travail existe déjà pour cet ordre de réparation
@@ -274,7 +275,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
             throw new BadRequestException("L'identifiant du proforma est obligatoire");
         }
 
-        Proforma proforma = proformaRepository.findById(proformaId)
+        Proforma proforma = proformaRepository.findById(proformaId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Proforma introuvable : " + proformaId));
 
         if (proforma.getOrdreReparation() == null) {
@@ -420,13 +421,13 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
         }
 
         if (request.getProformaId() != null) {
-            Proforma proforma = proformaRepository.findById(request.getProformaId())
+            Proforma proforma = proformaRepository.findById(request.getProformaId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Proforma introuvable : " + request.getProformaId()));
             ordreTravail.setProforma(proforma);
         }
 
         if (request.getOrdreReparationId() != null) {
-            OrdreReparation ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId())
+            OrdreReparation ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable : " + request.getOrdreReparationId()));
             ordreTravail.setOrdreReparation(ordreReparation);
         }
@@ -490,7 +491,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
     @Override
     @Transactional(readOnly = true)
     public Optional<OrdreTravail> getEntityById(Long id) {
-        return ordreTravailRepository.findById(id);
+        return ordreTravailRepository.findById(id).map(GarageAccess::inCurrentGarage);
     }
 
     @Override
@@ -525,7 +526,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
                 boolean exists = ordreTravail.getLignesTechniciens().stream()
                         .anyMatch(l -> l.getTechnicien() != null && techId.equals(l.getTechnicien().getId()));
                 if (!exists) {
-                    Technicien tech = technicienRepository.findById(techId)
+                    Technicien tech = technicienRepository.findById(techId).map(GarageAccess::inCurrentGarage)
                             .orElseThrow(() -> new ResourceNotFoundException("Technicien introuvable : " + techId));
                     LigneTechnicienOrdreTravail ligne = LigneTechnicienOrdreTravail.builder()
                             .ordreTravail(ordreTravail)
@@ -1306,7 +1307,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
         // 3. Ajouter uniquement les nouveaux techniciens manquants
         for (Long techId : targetIds) {
             if (!existingIds.contains(techId)) {
-                Technicien tech = technicienRepository.findById(techId)
+                Technicien tech = technicienRepository.findById(techId).map(GarageAccess::inCurrentGarage)
                         .orElseThrow(() -> new ResourceNotFoundException("Technicien introuvable : " + techId));
                 LigneTechnicienOrdreTravail ligne = LigneTechnicienOrdreTravail.builder()
                         .ordreTravail(ordreTravail)
@@ -1528,7 +1529,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
 
         Technicien tech = null;
         if (req.getTechnicienId() != null) {
-            tech = technicienRepository.findById(req.getTechnicienId()).orElse(null);
+            tech = technicienRepository.findById(req.getTechnicienId()).map(GarageAccess::inCurrentGarage).orElse(null);
         }
 
         DocumentOrdreTravail doc = DocumentOrdreTravail.builder()
@@ -1552,20 +1553,17 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
         OrdreTravail ot = getEntityById(ordreTravailId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ordre de travail non trouvé avec l'id : " + ordreTravailId));
 
-        if (file == null || file.isEmpty()) {
-            throw new BadRequestException("Le fichier à uploader est obligatoire");
-        }
+        DocumentUploadValidator.ValidatedFile validatedFile = DocumentUploadValidator.validate(file, type);
 
         try {
-            String originalFilename = file.getOriginalFilename();
-            TypeDocumentOt resolvedType = type != null ? type : detectTypeFromUrlOrName(originalFilename, originalFilename);
-
+            String originalFilename = validatedFile.filename();
+            TypeDocumentOt resolvedType = validatedFile.type();
             String folder = "oas/ordres-travail/reparation";
             Map<String, Object> uploadParams = new HashMap<>();
             uploadParams.put("folder", folder);
-            uploadParams.put("resource_type", "auto");
+            uploadParams.put("resource_type", resolvedType == TypeDocumentOt.PHOTO ? "image" : "raw");
 
-            Map<?, ?> uploadResult = cloudinary.uploader().upload(file.getBytes(), uploadParams);
+            Map<?, ?> uploadResult = cloudinary.uploader().upload(validatedFile.content(), uploadParams);
             String secureUrl = (String) uploadResult.get("secure_url");
             String publicId = (String) uploadResult.get("public_id");
 
@@ -1574,7 +1572,7 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
                     .nomFichier(originalFilename)
                     .url(secureUrl)
                     .type(resolvedType)
-                    .taille(file.getSize())
+                    .taille((long) validatedFile.content().length)
                     .remarque(remarque)
                     .publicId(publicId)
                     .etape(4)
@@ -1583,8 +1581,8 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
             DocumentOrdreTravail saved = documentOrdreTravailRepository.save(doc);
             return DocumentOrdreTravailResponseDto.from(saved);
         } catch (Exception e) {
-            log.error("Erreur lors de l'upload du document pour l'OT {}: {}", ordreTravailId, e.getMessage(), e);
-            throw new RuntimeException("Échec de l'upload du document : " + e.getMessage(), e);
+            log.error("Erreur lors de l'upload du document pour l'OT {}", ordreTravailId, e);
+            throw new RuntimeException("Échec de l'upload du document.", e);
         }
     }
 
@@ -1617,7 +1615,8 @@ public class OrdreTravailServiceImpl implements OrdreTravailService {
 
         if (doc.getPublicId() != null && !doc.getPublicId().isBlank()) {
             try {
-                cloudinary.uploader().destroy(doc.getPublicId(), com.cloudinary.utils.ObjectUtils.emptyMap());
+                String resourceType = doc.getType() == TypeDocumentOt.PHOTO ? "image" : "raw";
+                cloudinary.uploader().destroy(doc.getPublicId(), com.cloudinary.utils.ObjectUtils.asMap("resource_type", resourceType));
             } catch (Exception e) {
                 log.warn("Impossible de supprimer le fichier Cloudinary publicId {}: {}", doc.getPublicId(), e.getMessage());
             }

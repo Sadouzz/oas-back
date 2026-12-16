@@ -18,6 +18,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.facturation.data.entity.LigneFacturationMainDoeuvre;
 import sn.oas.facturation.features.facturation.data.entity.LigneFacturationPiece;
 import sn.oas.facturation.features.facture.data.entity.Facture;
@@ -68,6 +69,7 @@ import java.util.List;
 @Slf4j
 public class FactureServiceImpl implements FactureService {
 
+    private final sn.oas.facturation.features.recu.service.RecuService recuService;
     private final FactureRepository factureRepository;
     private final ProformaRepository proformaRepository;
     private final OrdreReparationRepository ordreReparationRepository;
@@ -105,7 +107,7 @@ public class FactureServiceImpl implements FactureService {
             throw new sn.oas.facturation.shared.exception.ForbiddenException("Le véhicule sélectionné n'appartient pas au client de la facture.");
         }
 
-        OrdreReparation ordreReparation = ordreReparationRepository.findByIdForFacturation(request.getOrdreReparationId())
+        OrdreReparation ordreReparation = ordreReparationRepository.findByIdForFacturation(request.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Fiche Atelier / Ordre de réparation introuvable avec l'id : " + request.getOrdreReparationId()));
 
         Client clientOrdre = ordreReparation.getClient() != null ? ordreReparation.getClient()
@@ -117,7 +119,7 @@ public class FactureServiceImpl implements FactureService {
             throw new BadRequestException("Le véhicule sélectionné ne correspond pas à l'ordre de réparation.");
         }
         if (ordreReparation.getProforma() != null) {
-            Proforma proforma = proformaRepository.findByIdForFactureConversion(ordreReparation.getProforma().getId())
+            Proforma proforma = proformaRepository.findByIdForFactureConversion(ordreReparation.getProforma().getId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Proforma introuvable pour cet ordre de réparation."));
             if (proforma.getStatut() != sn.oas.facturation.features.facturation.data.enums.StatutFacturation.ACCEPTE) {
                 throw new BadRequestException("Le proforma doit être accepté par le client avant la création de la facture.");
@@ -285,6 +287,9 @@ public class FactureServiceImpl implements FactureService {
             );
         }
 
+        if (facture.getClient() != null && facture.getResteAPayer() != null && facture.getResteAPayer().signum() > 0) {
+            recuService.integrerNouveauDocument(facture.getClient().getId());
+        }
         return facture;
     }
 
@@ -297,10 +302,10 @@ public class FactureServiceImpl implements FactureService {
         Long ordreId = ordreReparation.getId();
         if (ordreReparation.getId() != null)
             throw new BadRequestException("Pour un ordre de réparation, créez la facture depuis son bon de livraison.");
-        ordreReparation = ordreReparationRepository.findByIdForFacturation(ordreId)
+        ordreReparation = ordreReparationRepository.findByIdForFacturation(ordreId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Ordre de réparation introuvable avec l'id : " + ordreId));
         if (ordreReparation.getProforma() != null) {
-            Proforma proforma = proformaRepository.findByIdForFactureConversion(ordreReparation.getProforma().getId())
+            Proforma proforma = proformaRepository.findByIdForFactureConversion(ordreReparation.getProforma().getId()).map(GarageAccess::inCurrentGarage)
                     .orElseThrow(() -> new ResourceNotFoundException("Proforma introuvable pour cet ordre de réparation."));
             if (proforma.getStatut() != sn.oas.facturation.features.facturation.data.enums.StatutFacturation.ACCEPTE) {
                 throw new BadRequestException("Le proforma doit être accepté par le client avant la création de la facture.");
@@ -471,13 +476,16 @@ public class FactureServiceImpl implements FactureService {
             );
         }
 
+        if (facture.getClient() != null && facture.getResteAPayer() != null && facture.getResteAPayer().signum() > 0) {
+            recuService.integrerNouveauDocument(facture.getClient().getId());
+        }
         return facture;
     }
 
     @Override
     @Transactional
     public Facture valider(Long id) {
-        Facture facture = factureRepository.findByIdForPaiement(id)
+        Facture facture = factureRepository.findByIdForPaiement(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new sn.oas.facturation.shared.exception.ResourceNotFoundException("Facture introuvable avec l’id : " + id));
         if (facture.getDateValidation() != null) {
             throw new BadRequestException("La facture " + facture.getNumero() + " est déjà validée.");
@@ -493,7 +501,7 @@ public class FactureServiceImpl implements FactureService {
     @Override
     @Transactional(readOnly = true)
     public Facture getById(Long id) {
-        return factureRepository.findById(id)
+        return factureRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture non trouvée avec l'id : " + id));
     }
 
@@ -722,7 +730,7 @@ public class FactureServiceImpl implements FactureService {
     }
 
     private byte[] generateInvoicePdf(Long id, String requestedLayoutKey) {
-        Facture f = factureRepository.findById(id)
+        Facture f = factureRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture non trouvée avec l'id : " + id));
 
         String layoutKey = normalizeInvoiceLayout(requestedLayoutKey != null ? requestedLayoutKey

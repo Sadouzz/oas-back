@@ -1,0 +1,93 @@
+name: Migration historique OAS
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Contrôler la cible en lecture seule
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: oas-legacy-migration-vps
+  cancel-in-progress: false
+
+jobs:
+  migration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      MIGRATION_MODE: production
+      MIGRATION_CHECK_ONLY: ${{ inputs.check_only }}
+      MIGRATION_IMAGE: ghcr.io/${{ github.repository }}-legacy-migration:${{ github.sha }}
+      MIGRATION_SHA256: dad46b3546826112dd5ce36d830487bd2337d23067a8c382deceb6e13fc01cf0
+      OAS_LEGACY_DUMP_KEY: ${{ secrets.OAS_LEGACY_DUMP_KEY }}
+      GHCR_USER: ${{ secrets.GHCR_USER }}
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v5
+        with:
+          context: ops/legacy-migration
+          push: true
+          tags: ${{ env.MIGRATION_IMAGE }}
+      - name: Exécuter sur le VPS
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 150m
+          envs: MIGRATION_MODE,MIGRATION_CHECK_ONLY,MIGRATION_IMAGE,MIGRATION_SHA256,OAS_LEGACY_DUMP_KEY,GHCR_USER,GHCR_TOKEN
+          script: |
+            set -eu
+            umask 077
+            : "${OAS_LEGACY_DUMP_KEY:?Clé du dump requise}"
+            cd /home/oas/apps/oas/deploy
+            backend=$(docker compose -p oas -f docker-compose.yml -f docker-compose.override.yml ps -q backend)
+            test "$(printf '%s\n' "$backend" | wc -l)" -eq 1
+            test -n "$backend"
+            read_backend_var() {
+              docker exec "$backend" printenv "$1" 2>/dev/null || true
+            }
+            BACKEND_JDBC_URL=$(read_backend_var SPRING_DATASOURCE_URL)
+            BACKEND_DB_USER=$(read_backend_var SPRING_DATASOURCE_USERNAME)
+            BACKEND_DB_PASSWORD=$(read_backend_var SPRING_DATASOURCE_PASSWORD)
+            if [ -z "$BACKEND_JDBC_URL" ]; then BACKEND_JDBC_URL=$(read_backend_var DATABASE_URL); fi
+            if [ -z "$BACKEND_DB_USER" ]; then BACKEND_DB_USER=$(read_backend_var DATABASE_USERNAME); fi
+            if [ -z "$BACKEND_DB_USER" ]; then BACKEND_DB_USER=$(read_backend_var DATABASE_HOSTNAME); fi
+            if [ -z "$BACKEND_DB_PASSWORD" ]; then BACKEND_DB_PASSWORD=$(read_backend_var DATABASE_PASSWORD); fi
+            for name in SPRING_APPLICATION_JSON SPRING_CONFIG_LOCATION SPRING_CONFIG_ADDITIONAL_LOCATION JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS; do
+              if [ -n "$(read_backend_var "$name")" ]; then printf 'Configuration backend présente : %s\n' "$name"; fi
+            done
+            docker inspect --format 'État du backend : {{.State.Status}}' "$backend"
+            docker logs --tail 300 "$backend" 2>&1 | awk '
+              /Started .* in / { started++ }
+              /Error executing DDL|CommandAcceptanceException/ { ddl++ }
+              /permission denied for schema|permission denied for table/ { denied++ }
+              END {printf "Diagnostic du journal backend : démarrages=%d, erreurs DDL=%d, refus de permissions=%d\n", started, ddl, denied}
+            '
+            export BACKEND_JDBC_URL BACKEND_DB_USER BACKEND_DB_PASSWORD
+            : "${BACKEND_JDBC_URL:?Connexion PostgreSQL du backend introuvable}"
+            : "${BACKEND_DB_USER:?Compte PostgreSQL du backend introuvable}"
+            private_dir="$HOME/oas-legacy-migration"
+            mkdir -p "$private_dir"
+            chmod 700 "$private_dir"
+            printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            docker pull "$MIGRATION_IMAGE"
+            docker run --rm --network "container:$backend" \
+              --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+              --mount "type=bind,source=$private_dir,target=/private" \
+              -e MIGRATION_MODE -e MIGRATION_CHECK_ONLY -e MIGRATION_SHA256 -e OAS_LEGACY_DUMP_KEY \
+              -e BACKEND_JDBC_URL -e BACKEND_DB_USER -e BACKEND_DB_PASSWORD \
+              "$MIGRATION_IMAGE"

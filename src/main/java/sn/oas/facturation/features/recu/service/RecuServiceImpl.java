@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.client.repository.ClientRepository;
 import sn.oas.facturation.features.client.service.PortefeuilleClientService;
@@ -81,28 +82,18 @@ public class RecuServiceImpl implements RecuService {
     // ---------------------------------------------------------------- reçu
 
     @Override
-    @Transactional(noRollbackFor = BadRequestException.class) // garde la suppression d'un reçu vide
+    @Transactional
     public RecuDetailResponse ouvrirRecu(Long clientId) {
-        Client client = clientRepository.findById(clientId)
+        Client client = clientRepository.findByIdForUpdate(clientId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client introuvable avec l'id : " + clientId));
-        BigDecimal reste = resteClient(clientId);
         Recu recu = recuRepository.findFirstByClientIdAndDateFinIsNullOrderByIdDesc(clientId)
-                .orElse(null);
+                .map(GarageAccess::inCurrentGarage).orElse(null);
+        BigDecimal reste = resteClient(clientId);
         if (recu == null) {
-            if (reste.signum() <= 0) {
-                throw new BadRequestException("Ce client n'a aucune facture ni note de prix à régler.");
-            }
             recu = Recu.builder()
                     .client(client)
                     .numero(documentNumberGeneratorService.generateNextNumber(DocumentType.RE))
                     .build();
-        } else if (reste.signum() <= 0) {
-            // Plus rien à régler : un reçu déjà payé en partie est clôturé, un reçu vide est supprimé.
-            if (recu.getMontantPaye().signum() <= 0) {
-                recuRepository.delete(recu);
-                throw new BadRequestException("Ce client n'a aucune facture ni note de prix à régler.");
-            }
-            recu.setDateFin(LocalDateTime.now());
         }
         if (recu.getNumero() == null) {
             // Reçu créé avant la numérotation RE.
@@ -121,7 +112,7 @@ public class RecuServiceImpl implements RecuService {
     @Override
     @Transactional(readOnly = true)
     public Page<RecuListItemResponse> getRecusEnCours(String numeroRecu, String numeroClient, int page, int size) {
-        // Le total d'un reçu en cours suit les nouveaux documents du client : il est recalculé à l'affichage.
+        // Le total d'un reçu en cours suit les documents restant dus.
         return rechercher(true, numeroRecu, numeroClient, page, size).map(r -> {
             RecuListItemResponse item = RecuListItemResponse.from(r);
             BigDecimal montant = r.getMontantPaye().add(resteClient(r.getClient().getId()));
@@ -139,7 +130,7 @@ public class RecuServiceImpl implements RecuService {
     @Override
     @Transactional
     public RecuDetailResponse valider(Long id) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable avec l’id : " + id));
         if (recu.isEnCours()) {
             throw new BadRequestException("Le reçu " + recu.getNumero() + " n'est pas encore entièrement payé.");
@@ -147,20 +138,56 @@ public class RecuServiceImpl implements RecuService {
         if (recu.isValide()) {
             throw new BadRequestException("Le reçu " + recu.getNumero() + " est déjà validé.");
         }
+        BigDecimal encaisse = recu.getVersements().stream()
+                .filter(v -> v.getDateAnnulation() == null)
+                .map(VersementClient::getMontant)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (encaisse.signum() <= 0 || encaisse.compareTo(recu.getMontant()) != 0
+                || encaisse.compareTo(recu.getMontantPaye()) != 0) {
+            throw new BadRequestException("Les versements enregistrés ne correspondent pas au montant du reçu.");
+        }
+
+        var lignes = recu.getVersements().stream().filter(v -> v.getDateAnnulation() == null)
+                .flatMap(v -> v.getLignes().stream()).toList();
+        if (lignes.isEmpty() || lignes.stream().map(LigneVersementClient::getMontant)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(encaisse) != 0) {
+            throw new BadRequestException("Le montant du reçu doit être entièrement imputé avant validation.");
+        }
+        LocalDateTime validation = LocalDateTime.now();
+        var factures = lignes.stream().map(LigneVersementClient::getFacture)
+                .filter(java.util.Objects::nonNull).map(Facture::getId).distinct().sorted().toList();
+        for (Long factureId : factures) {
+            Facture facture = factureRepository.findByIdForPaiement(factureId).map(GarageAccess::inCurrentGarage)
+                    .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable : " + factureId));
+            if (facture.getStatutPaiement() != StatutPaiement.PAYE) {
+                throw new BadRequestException("La facture " + facture.getNumero() + " reste à régler.");
+            }
+            if (facture.getDateValidation() == null) facture.setDateValidation(validation);
+        }
+        var notes = lignes.stream().map(LigneVersementClient::getNoteDePrix)
+                .filter(java.util.Objects::nonNull).map(NoteDePrix::getId).distinct().sorted().toList();
+        for (Long noteId : notes) {
+            NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId).map(GarageAccess::inCurrentGarage)
+                    .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable : " + noteId));
+            if (note.getStatutPaiement() != StatutPaiement.PAYE) {
+                throw new BadRequestException("La note de prix " + note.getNumero() + " reste à régler.");
+            }
+            if (note.getDateValidation() == null) note.setDateValidation(validation);
+        }
         recu.setValide(true);
-        recu.setDateValidation(LocalDateTime.now());
+        recu.setDateValidation(validation);
         return construireDetail(recuRepository.save(recu));
     }
 
     @Override
     @Transactional
     public void supprimer(Long id) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
         if (!recu.isEnCours()) {
             throw new BadRequestException("Un reçu payé ne peut pas être supprimé.");
         }
-        if (recu.getMontantPaye().signum() > 0) {
+        if (recu.getMontantPaye().signum() > 0 || !recu.getVersements().isEmpty()) {
             throw new BadRequestException("Le reçu " + recu.getNumero() + " a déjà reçu des versements et ne peut pas être supprimé.");
         }
         recuRepository.delete(recu);
@@ -170,8 +197,15 @@ public class RecuServiceImpl implements RecuService {
 
     @Override
     @Transactional
+    public RecuDetailResponse verserPourClient(Long clientId, VersementClientRequest request) {
+        RecuDetailResponse recu = ouvrirRecu(clientId);
+        return enregistrerVersement(recu.id(), request);
+    }
+
+    @Override
+    @Transactional
     public RecuDetailResponse enregistrerVersement(Long id, VersementClientRequest request) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
         if (!recu.isEnCours()) {
             throw new BadRequestException("Le reçu " + recu.getNumero() + " est déjà entièrement payé.");
@@ -180,8 +214,8 @@ public class RecuServiceImpl implements RecuService {
         if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BadRequestException("Le montant doit être supérieur à zéro");
         }
-        if (montant.stripTrailingZeros().scale() > 2) {
-            throw new BadRequestException("Le montant du versement doit comporter au maximum deux décimales.");
+        if (montant.stripTrailingZeros().scale() > 2 || montant.compareTo(new BigDecimal("10000000000000")) >= 0) {
+            throw new BadRequestException("Le montant du versement doit comporter au maximum treize chiffres entiers et deux décimales.");
         }
 
         Long clientId = recu.getClient().getId();
@@ -189,14 +223,12 @@ public class RecuServiceImpl implements RecuService {
         boolean parSolde = PortefeuilleClientService.MODE_PAIEMENT.equals(mode);
         String remarque = request.remarque() == null || request.remarque().isBlank() ? null : request.remarque().trim();
 
-        List<Echeance> echeances = echeancesImpayees(clientId, !parSolde);
+        List<Echeance> echeances = echeancesImpayees(clientId, true);
         BigDecimal totalDu = echeances.stream().map(Echeance::reste).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (totalDu.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BadRequestException(parSolde
-                    ? "Aucune facture impayée à régler avec le solde prépayé pour ce client."
-                    : "Ce client n'a aucune facture ni note de prix à régler.");
+        if (parSolde && totalDu.signum() <= 0) {
+            throw new BadRequestException("Aucun document impayé à régler avec le solde prépayé pour ce client.");
         }
-        if (montant.compareTo(totalDu) > 0) {
+        if (parSolde && montant.compareTo(totalDu) > 0) {
             throw new BadRequestException("Le montant du versement dépasse le total restant à payer ("
                     + totalDu.toPlainString() + " F CFA).");
         }
@@ -209,23 +241,7 @@ public class RecuServiceImpl implements RecuService {
                 .remarque(remarque)
                 .build();
 
-        BigDecimal resteAImputer = montant;
-        for (Echeance echeance : echeances) {
-            if (resteAImputer.compareTo(BigDecimal.ZERO) <= 0) {
-                break;
-            }
-            BigDecimal part = resteAImputer.min(echeance.reste());
-            if (echeance.facture() != null) {
-                RecuFacture recuFacture = payerFacture(echeance.facture().getId(), part, mode, remarque);
-                versement.addLigne(LigneVersementClient.builder()
-                        .facture(recuFacture.getFacture()).recuFacture(recuFacture).montant(part).build());
-            } else {
-                NoteDePrix note = payerNoteDePrix(echeance.noteDePrix().getId(), part, mode);
-                versement.addLigne(LigneVersementClient.builder()
-                        .noteDePrix(note).montant(part).build());
-            }
-            resteAImputer = resteAImputer.subtract(part);
-        }
+        imputer(versement, echeances, montant, mode, remarque);
         versementClientRepository.save(versement);
         // La collection est paresseuse : l'accès la charge depuis la base, qui contient déjà le
         // versement inséré ci-dessus. L'ajouter sans vérifier le ferait apparaître deux fois.
@@ -237,19 +253,71 @@ public class RecuServiceImpl implements RecuService {
         BigDecimal resteApres = resteClient(clientId);
         recu.setMontantPaye(recu.getMontantPaye().add(montant));
         recu.setMontant(recu.getMontantPaye().add(resteApres));
-        if (resteApres.signum() <= 0) {
+        if (resteApres.signum() <= 0 && recu.avanceDisponible().signum() == 0) {
             recu.setDateFin(LocalDateTime.now());
         }
         return construireDetail(recuRepository.save(recu));
     }
 
+    private void imputer(VersementClient versement, List<Echeance> echeances,
+                         BigDecimal disponible, String mode, String remarque) {
+        BigDecimal resteAImputer = disponible;
+        for (Echeance echeance : echeances) {
+            if (resteAImputer.compareTo(BigDecimal.ZERO) <= 0) {
+                break;
+            }
+            BigDecimal part = resteAImputer.min(echeance.reste());
+            if (echeance.facture() != null) {
+                RecuFacture recuFacture = payerFacture(echeance.facture().getId(), part, mode, remarque);
+                versement.addLigne(LigneVersementClient.builder()
+                        .facture(recuFacture.getFacture()).recuFacture(recuFacture).montant(part).build());
+            } else {
+                NoteDePrix note = payerNoteDePrix(echeance.noteDePrix().getId(), part, mode);
+                if (PortefeuilleClientService.MODE_PAIEMENT.equals(mode)) {
+                    portefeuilleClientService.debiterPourNoteDePrix(note, null, part);
+                }
+                versement.addLigne(LigneVersementClient.builder()
+                        .noteDePrix(note).montant(part).build());
+            }
+            resteAImputer = resteAImputer.subtract(part);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void integrerNouveauDocument(Long clientId) {
+        if (clientId == null) return;
+        RecuDetailResponse ouvert = ouvrirRecu(clientId);
+        Recu recu = recuRepository.findByIdForUpdate(ouvert.id()).map(GarageAccess::inCurrentGarage)
+                .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + ouvert.id()));
+        var avances = recu.getVersements().stream().filter(v -> v.montantNonImpute().signum() > 0)
+                .sorted(Comparator.comparing(VersementClient::getId)).toList();
+        for (VersementClient avance : avances) {
+            imputer(avance, echeancesImpayees(clientId, true), avance.montantNonImpute(),
+                    avance.getModePaiement(), avance.getRemarque());
+        }
+        BigDecimal reste = resteClient(clientId);
+        if (reste.signum() > 0) {
+            BigDecimal soldeHistorique = portefeuilleClientService.soldeDisponible(clientId);
+            if (soldeHistorique != null && soldeHistorique.signum() > 0) {
+                enregistrerVersement(recu.getId(), new VersementClientRequest(reste.min(soldeHistorique),
+                        PortefeuilleClientService.MODE_PAIEMENT, "Imputation du solde prépayé existant"));
+                return;
+            }
+        }
+        recu.setMontant(recu.getMontantPaye().add(reste));
+        if (reste.signum() == 0 && recu.avanceDisponible().signum() == 0 && recu.getMontantPaye().signum() > 0) {
+            recu.setDateFin(LocalDateTime.now());
+        }
+    }
+
     @Override
     @Transactional
     public RecuDetailResponse annulerVersement(Long id, Long versementId) {
-        Recu recu = recuRepository.findByIdForUpdate(id)
+        Recu recu = recuRepository.findByIdForUpdate(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
         VersementClient versement = recu.getVersements().stream()
-                .filter(v -> v.getId().equals(versementId))
+                .filter(v -> v.getId().equals(versementId) && v.getDateAnnulation() == null)
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Versement " + versementId + " introuvable sur le reçu " + recu.getNumero()));
@@ -271,10 +339,10 @@ public class RecuServiceImpl implements RecuService {
                 annulerPartFacture(ligne, parSolde);
             } else if (ligne.getNoteDePrix() != null) {
                 annulerPartNoteDePrix(ligne.getNoteDePrix().getId(), ligne.getMontant());
+                if (parSolde) portefeuilleClientService.recrediterNoteAnnulee(ligne.getNoteDePrix(), ligne.getMontant());
             }
         }
-        recu.getVersements().remove(versement);
-        versementClientRepository.delete(versement);
+        versement.setDateAnnulation(LocalDateTime.now());
 
         recu.setMontantPaye(recu.getMontantPaye().subtract(versement.getMontant()).max(BigDecimal.ZERO));
         recu.setDateFin(null);
@@ -284,7 +352,7 @@ public class RecuServiceImpl implements RecuService {
 
     private void annulerPartFacture(LigneVersementClient ligne, boolean parSolde) {
         Long factureId = ligne.getFacture().getId();
-        Facture facture = factureRepository.findByIdForPaiement(factureId)
+        Facture facture = factureRepository.findByIdForPaiement(factureId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
         BigDecimal paye = facture.getMontantPaye() == null ? BigDecimal.ZERO : facture.getMontantPaye();
         BigDecimal resteActuel = DocumentRecuDto.reste(facture.getResteAPayer(), facture.getMontantTotal(), paye);
@@ -314,7 +382,7 @@ public class RecuServiceImpl implements RecuService {
     }
 
     private void annulerPartNoteDePrix(Long noteId, BigDecimal part) {
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId)
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteId));
         BigDecimal total = note.getMontantTotal() == null ? BigDecimal.ZERO : note.getMontantTotal();
         BigDecimal paye = note.getMontantPaye() == null ? BigDecimal.ZERO : note.getMontantPaye();
@@ -339,7 +407,7 @@ note.setResteAPayer(resteActuel.add(part));
 
     /** Crée le reçu RC d'une facture et met à jour la facture, le solde prépayé et l'ordre de réparation. */
     private RecuFacture payerFacture(Long factureId, BigDecimal montant, String modePaiement, String remarque) {
-        Facture facture = factureRepository.findByIdForPaiement(factureId)
+        Facture facture = factureRepository.findByIdForPaiement(factureId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Facture introuvable avec l'id : " + factureId));
         if (facture.getStatutPaiement() == StatutPaiement.PAYE) {
             throw new BadRequestException("La facture " + facture.getNumero() + " est déjà totalement payée");
@@ -417,7 +485,7 @@ note.setResteAPayer(resteActuel.add(part));
     }
 
     private NoteDePrix payerNoteDePrix(Long noteId, BigDecimal part, String mode) {
-        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId)
+        NoteDePrix note = noteDePrixRepository.findByIdForPaiement(noteId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Note de prix introuvable avec l'id : " + noteId));
         BigDecimal total = note.getMontantTotal() == null ? BigDecimal.ZERO : note.getMontantTotal();
         BigDecimal paye = note.getMontantPaye() == null ? BigDecimal.ZERO : note.getMontantPaye();
@@ -468,6 +536,7 @@ note.setResteAPayer(resteActuel.add(part));
         Map<Long, Facture> factures = new LinkedHashMap<>();
         Map<Long, NoteDePrix> notes = new LinkedHashMap<>();
         for (VersementClient v : recu.getVersements()) {
+            if (v.getDateAnnulation() != null) continue;
             for (LigneVersementClient l : v.getLignes()) {
                 if (l.getFacture() != null) {
                     factures.putIfAbsent(l.getFacture().getId(), l.getFacture());
@@ -512,6 +581,7 @@ note.setResteAPayer(resteActuel.add(part));
                 montant,
                 recu.getMontantPaye(),
                 montant.subtract(recu.getMontantPaye()).max(BigDecimal.ZERO),
+                recu.avanceDisponible(),
                 recu.getVersements().stream().map(VersementClientDto::from).toList());
     }
 
@@ -536,7 +606,7 @@ note.setResteAPayer(resteActuel.add(part));
     }
 
     private Recu trouverRecu(Long id) {
-        return recuRepository.findById(id)
+        return recuRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new ResourceNotFoundException("Reçu introuvable : " + id));
     }
 

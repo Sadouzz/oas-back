@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.diagnostic.data.entity.Diagnostic;
 import sn.oas.facturation.features.diagnostic.data.entity.PieceJointeDiagnostic;
@@ -71,7 +72,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
             throw new IllegalArgumentException("L'ID de l'ordre de réparation est obligatoire");
         }
 
-        OrdreReparation ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId())
+        OrdreReparation ordreReparation = ordreReparationRepository.findById(request.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé avec l'id : " + request.getOrdreReparationId()));
 
         verifierDiagnosticModifiable(ordreReparation);
@@ -172,7 +173,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     @Override
     @Transactional
     public DiagnosticResponse update(Long id, DiagnosticRequest request) {
-        Diagnostic diagnostic = diagnosticRepository.findById(id)
+        Diagnostic diagnostic = diagnosticRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé avec l'id : " + id));
 
         verifierDiagnosticModifiable(diagnostic.getOrdreReparation());
@@ -237,7 +238,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     @Transactional(readOnly = true)
     public DiagnosticResponse getById(Long id) {
         Diagnostic diagnostic = diagnosticRepository.findByIdWithDetails(id)
-                .orElseGet(() -> diagnosticRepository.findById(id)
+                .orElseGet(() -> diagnosticRepository.findById(id).map(GarageAccess::inCurrentGarage)
                         .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé avec l'id : " + id)));
         return toDiagnosticResponse(diagnostic);
     }
@@ -265,7 +266,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     @Override
     @Transactional
     public DiagnosticResponse updateStatut(Long id, StatutDiagnostic statut) {
-        Diagnostic diagnostic = diagnosticRepository.findById(id)
+        Diagnostic diagnostic = diagnosticRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé avec l'id : " + id));
         if (diagnostic.getOrdreReparation() != null && diagnostic.getOrdreReparation().getStatut() != null
                 && diagnostic.getOrdreReparation().getStatut().getEtape()
@@ -290,7 +291,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     @Override
     @Transactional
     public void delete(Long id) {
-        Diagnostic diagnostic = diagnosticRepository.findById(id)
+        Diagnostic diagnostic = diagnosticRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé avec l'id : " + id));
         verifierDiagnosticModifiable(diagnostic.getOrdreReparation());
         diagnosticRepository.delete(diagnostic);
@@ -303,7 +304,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
             throw new IllegalArgumentException("L'ordreReparationId est requis");
         }
 
-        OrdreReparation ordreReparation = ordreReparationRepository.findById(stepDto.getOrdreReparationId())
+        OrdreReparation ordreReparation = ordreReparationRepository.findById(stepDto.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé : " + stepDto.getOrdreReparationId()));
 
         verifierDiagnosticModifiable(ordreReparation);
@@ -408,7 +409,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
         if (stepDto == null || stepDto.getOrdreReparationId() == null) {
             throw new IllegalArgumentException("L'ordreReparationId est requis");
         }
-        OrdreReparation ordre = ordreReparationRepository.findById(stepDto.getOrdreReparationId())
+        OrdreReparation ordre = ordreReparationRepository.findById(stepDto.getOrdreReparationId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Ordre de réparation non trouvé : " + stepDto.getOrdreReparationId()));
         Diagnostic existing = diagnosticRepository.findByOrdreReparationId(ordre.getId()).orElse(null);
         if (ordre.getStatut() != null
@@ -437,7 +438,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
         stepDto.setTechnicienIds(idsAffectes);
 
         DiagnosticResponse savedResponse = saveFromStep(stepDto);
-        Diagnostic diagnostic = diagnosticRepository.findById(savedResponse.getId())
+        Diagnostic diagnostic = diagnosticRepository.findById(savedResponse.getId()).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé après enregistrement"));
         if (techniciensAffectes(diagnostic).isEmpty()) {
             throw new IllegalArgumentException("Affectez au moins un technicien avant de terminer le diagnostic.");
@@ -460,7 +461,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     @Override
     @Transactional
     public PieceJointeDiagnosticResponse addPieceJointe(Long diagnosticId, PieceJointeDiagnosticRequest request) {
-        Diagnostic diagnostic = diagnosticRepository.findById(diagnosticId)
+        Diagnostic diagnostic = diagnosticRepository.findById(diagnosticId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé avec l'id : " + diagnosticId));
 
         verifierDiagnosticModifiable(diagnostic.getOrdreReparation());
@@ -496,7 +497,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     @Override
     @Transactional
     public RemarqueDiagnosticResponse addRemarque(Long diagnosticId, String contenu, Long technicienId) {
-        Diagnostic diagnostic = diagnosticRepository.findById(diagnosticId)
+        Diagnostic diagnostic = diagnosticRepository.findById(diagnosticId).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé avec l'id : " + diagnosticId));
 
         verifierDiagnosticModifiable(diagnostic.getOrdreReparation());
@@ -534,7 +535,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     @Override
     @Transactional(readOnly = true)
     public byte[] generatePdf(Long id) {
-        Diagnostic diagnostic = diagnosticRepository.findById(id)
+        Diagnostic diagnostic = diagnosticRepository.findById(id).map(GarageAccess::inCurrentGarage)
                 .orElseThrow(() -> new RuntimeException("Diagnostic non trouvé avec l'id : " + id));
 
         var vehicle = diagnostic.getOrdreReparation() == null ? null : diagnostic.getOrdreReparation().getVehicule();

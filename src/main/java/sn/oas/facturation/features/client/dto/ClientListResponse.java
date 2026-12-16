@@ -20,18 +20,13 @@ public record ClientListResponse(
         Integer vehiculeNumbers,
         boolean clientFidele, 
         Integer montantRemise,
-        Integer echeance,
-        java.math.BigDecimal montantPlafondEcheance,
-        String ninea,
-        String rccm,
-        String rib,
         TypeClient typeClient,
         String raisonSociale,
         String numeroEntreprise,
         String emailEntreprise,
         String adresseEntreprise
 ) {
-    public static ClientListResponse from(Client client) {
+    public static ClientListResponse from(Client client, Integer vehicleCount) {
         if (client == null) return null;
         return ClientListResponse.builder()
                 .id(client.getId())
@@ -43,14 +38,9 @@ public record ClientListResponse(
                 .email(client.getEmail())
                 .enabled(client.isEnabled())
                 .createdAt(client.getCreatedAt())
-                .vehiculeNumbers(client.getVehicules().size())
+                .vehiculeNumbers(vehicleCount)
                 .clientFidele(client.isClientFidele())
                 .montantRemise(client.getMontantRemise())
-                .echeance(client.getEcheance())
-                .montantPlafondEcheance(client.getMontantPlafondEcheance())
-                .ninea(client.getNinea())
-                .rccm(client.getRccm())
-                .rib(client.getRib())
                 .typeClient(client.getTypeClient() == null ? TypeClient.PARTICULIER : client.getTypeClient())
                 .raisonSociale(client.getRaisonSociale())
                 .numeroEntreprise(client.getNumeroEntreprise())

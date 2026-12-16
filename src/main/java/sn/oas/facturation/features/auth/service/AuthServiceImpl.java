@@ -12,10 +12,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import sn.oas.facturation.features.auth.dto.request.LoginRequest;
 import sn.oas.facturation.features.auth.dto.request.RegisterRequest;
 import sn.oas.facturation.features.auth.dto.response.AuthResponse;
+import sn.oas.facturation.features.auth.data.entity.RefreshTokenSession;
+import sn.oas.facturation.features.auth.data.repository.RefreshTokenSessionRepository;
 import sn.oas.facturation.features.user.repository.UserRepository;
 import sn.oas.facturation.features.client.data.entity.Client;
 import sn.oas.facturation.features.client.data.enums.TypeClient;
@@ -32,6 +35,10 @@ import sn.oas.facturation.features.user.data.enums.Role;
 import sn.oas.facturation.features.user.data.enums.TypeUser;
 import sn.oas.facturation.features.user.service.UserService;
 import sn.oas.facturation.security.JwtUtil;
+import sn.oas.facturation.shared.tenant.GarageContextResolver;
+import sn.oas.facturation.shared.validation.PasswordPolicy;
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -49,10 +56,18 @@ public class AuthServiceImpl implements AuthService {
     private final sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService documentNumberGeneratorService;
     private final EmailService emailService;
     private final ClientEmailTemplateService clientEmailTemplateService;
+    private final LoginRateLimiter loginRateLimiter;
+    private final RefreshTokenSessionRepository refreshTokenSessionRepository;
+    private final GarageContextResolver garageContextResolver;
+
+    @org.springframework.beans.factory.annotation.Value("${app.jwt.refresh-expiration}")
+    private long refreshExpirationMs;
 
     @Override
     public AuthResponse login(LoginRequest request) {
         String ip = connectionHistoryService.getClientIp(httpRequest);
+        String username = request == null ? null : request.username();
+        loginRateLimiter.assertAllowed(username, ip);
 
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -60,12 +75,14 @@ public class AuthServiceImpl implements AuthService {
             );
             UserDetails userDetails = (UserDetails) authentication.getPrincipal();
             String accessToken = jwtUtil.generateToken(userDetails.getUsername());
-            String refreshToken = jwtUtil.generateRefreshToken(userDetails.getUsername());
+            String refreshToken = issueRefreshToken(userDetails.getUsername(), UUID.randomUUID().toString());
             String role = userDetails.getAuthorities().stream()
                     .map(GrantedAuthority::getAuthority)
                     .findFirst()
                     .orElse("ROLE_USER");
             connectionHistoryService.saveConnectionLog(request.username(), ip, "SUCCESS");
+            loginRateLimiter.recordSuccess(username);
+            loginRateLimiter.recordSuccess(userDetails.getUsername());
             
             Long garageId = null;
             String garageName = null;
@@ -80,25 +97,47 @@ public class AuthServiceImpl implements AuthService {
                 garageName = technicien.getGarage().getNom();
             }
             
-            if (user != null && user.getEmail() != null) {
+            if (user != null && user.getEmail() != null
+                    && loginRateLimiter.claimLoginNotification(userDetails.getUsername())) {
                 emailService.sendHtmlEmail(user.getEmail(), "Nouvelle connexion à votre compte OAS",
                         clientEmailTemplateService.nouvelleConnexion(user.getFirstName(), ip));
             }
             
-            return AuthResponse.of(accessToken, refreshToken, userDetails.getUsername(), role, garageId, garageName);
+            return AuthResponse.of(accessToken, refreshToken, userDetails.getUsername(), role, garageId, garageName).withPermissions(user);
         } catch (AuthenticationException e) {
             connectionHistoryService.saveConnectionLog(request.username(), ip, "FAILED");
+            loginRateLimiter.recordFailure(username);
             throw new BadCredentialsException("Username ou mot de passe incorrect");
         }
     }
 
     @Override
+    @Transactional(noRollbackFor = BadCredentialsException.class)
     public AuthResponse refreshToken(String currentRefreshToken) {
         if (currentRefreshToken == null || currentRefreshToken.isBlank() || !jwtUtil.isRefreshToken(currentRefreshToken)) {
             throw new BadCredentialsException("Refresh token invalide ou expiré");
         }
 
         String username = jwtUtil.getUsernameFromToken(currentRefreshToken);
+        String tokenId = jwtUtil.getRefreshTokenId(currentRefreshToken);
+        String familyId = jwtUtil.getRefreshTokenFamilyId(currentRefreshToken);
+        Instant now = Instant.now();
+        var session = refreshTokenSessionRepository.findByTokenIdAndFamilyId(tokenId, familyId)
+                .orElseThrow(() -> new BadCredentialsException("Refresh token invalide ou révoqué"));
+        if (!session.getUsername().equals(username)) {
+            throw new BadCredentialsException("Refresh token invalide ou révoqué");
+        }
+
+        if (refreshTokenSessionRepository.consumeIfActive(tokenId, now) != 1) {
+            boolean wasConsumed = refreshTokenSessionRepository.findByTokenIdAndFamilyId(tokenId, familyId)
+                    .map(consumedSession -> consumedSession.getConsumedAt() != null)
+                    .orElse(false);
+            if (wasConsumed) {
+                refreshTokenSessionRepository.revokeFamily(familyId, now);
+            }
+            throw new BadCredentialsException("Refresh token déjà utilisé ou révoqué");
+        }
+
         User user = userRepository.findFirstByUsername(username)
                 .or(() -> userRepository.findFirstByEmail(username))
                 .orElseThrow(() -> new BadCredentialsException("Utilisateur introuvable"));
@@ -108,7 +147,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String newAccessToken = jwtUtil.generateToken(user.getUsername());
-        String newRefreshToken = jwtUtil.generateRefreshToken(user.getUsername());
+        String newRefreshToken = issueRefreshToken(user.getUsername(), familyId);
         String role = user.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .findFirst()
@@ -124,7 +163,24 @@ public class AuthServiceImpl implements AuthService {
             garageName = technicien.getGarage().getNom();
         }
 
-        return AuthResponse.of(newAccessToken, newRefreshToken, user.getUsername(), role, garageId, garageName);
+        return AuthResponse.of(newAccessToken, newRefreshToken, user.getUsername(), role, garageId, garageName).withPermissions(user);
+    }
+
+    @Override
+    @Transactional
+    public void revokeRefreshToken(String currentRefreshToken) {
+        if (currentRefreshToken == null || currentRefreshToken.isBlank()
+                || !jwtUtil.isRefreshToken(currentRefreshToken)) return;
+        refreshTokenSessionRepository.revokeFamily(
+                jwtUtil.getRefreshTokenFamilyId(currentRefreshToken), Instant.now());
+    }
+
+    private String issueRefreshToken(String username, String familyId) {
+        String tokenId = UUID.randomUUID().toString();
+        String token = jwtUtil.generateRefreshToken(username, tokenId, familyId);
+        refreshTokenSessionRepository.save(new RefreshTokenSession(
+                tokenId, familyId, username, Instant.now().plusMillis(refreshExpirationMs)));
+        return token;
     }
 
     @Override
@@ -132,6 +188,7 @@ public class AuthServiceImpl implements AuthService {
         if (request.password() == null || request.confirmPassword() == null || !request.password().equals(request.confirmPassword())) {
             throw new IllegalArgumentException("Le mot de passe et la confirmation ne correspondent pas.");
         }
+        PasswordPolicy.validate(request.password());
         TypeClient clientType = request.type() == TypeUser.CLIENT && request.typeClient() != null
                 ? request.typeClient() : TypeClient.PARTICULIER;
         String email = clientType == TypeClient.ENTREPRISE && hasText(request.emailEntreprise())
@@ -188,6 +245,10 @@ public class AuthServiceImpl implements AuthService {
                         .orElse(null);
                 if (currentUser instanceof Agent currentAgent && currentAgent.getRole() == Role.MASTER) {
                     garage = currentAgent.getGarage();
+                    if (garage == null) {
+                        throw new org.springframework.security.access.AccessDeniedException(
+                                "Aucun garage associé à ce compte Master.");
+                    }
                 }
             }
             if (garage == null && request.garageId() != null) {
@@ -230,18 +291,10 @@ public class AuthServiceImpl implements AuthService {
                     .adresseEntreprise(clientType == TypeClient.ENTREPRISE ? request.adresseEntreprise().trim() : null)
                     .build();
         } else if (request.type() == TypeUser.TECHNICIEN) {
-            // Garde-fou de sécurité : un compte technicien ne peut être créé que par un membre
-            // du staff authentifié (SUPER_AGENT, MASTER ou CHEF_ATELIER — le même périmètre
-            // que le garde de route du frontend gestion/techniciens). AuthController.signup()
-            // rejette déjà explicitement type=TECHNICIEN pour l'inscription publique ; ce
-            // contrôle est la défense en profondeur côté service, quel que soit l'appelant
-            // (y compris un futur endpoint qui oublierait le filtrage par route).
+            // La création d’un compte interne relève du super-agent ou du Master de son garage.
             verifierCreateurTechnicienAutorise();
 
-            // Résolution du garage : garage de l'agent connecté (sauf SUPER_AGENT, cf.
-            // X-Garage-ID), sinon repli sur request.garageId(). Même sémantique que
-            // DocumentNumberGeneratorService.getCurrentGarage().
-            Garage garage = resolveGarageForStaffCreation(request.garageId());
+            Garage garage = garageContextResolver.resolveStaffRequest(request.garageId());
 
             // Auto-generate matricule for Technicien if not provided, en réutilisant la
             // numérotation DocumentType.MEC existante (pas de nouveau type de document).
@@ -267,6 +320,9 @@ public class AuthServiceImpl implements AuthService {
         }
         else {
             throw new IllegalArgumentException("Type d'utilisateur non reconnu");
+        }
+        if (user instanceof Agent agent) {
+            sn.oas.facturation.features.user.service.GarageAccess.update(agent, request.permissionOverrides());
         }
         userService.saveUser(user);
         
@@ -305,33 +361,6 @@ public class AuthServiceImpl implements AuthService {
             throw new IllegalArgumentException(
                     "La création d'un compte technicien nécessite d'être authentifié en tant que SUPER_AGENT ou MASTER");
         }
-    }
-
-    /**
-     * Résout le garage à assigner lors d'une création "staff" (ex: Technicien) : garage de
-     * l'agent actuellement connecté (sauf SUPER_AGENT, qui doit passer par l'en-tête
-     * X-Garage-ID ou un garageId explicite), sinon repli sur le garageId fourni dans la
-     * requête. Reproduit la sémantique de DocumentNumberGeneratorService.getCurrentGarage().
-     */
-    private Garage resolveGarageForStaffCreation(Long requestGarageId) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && !auth.getName().equals("anonymousUser")
-                && auth.getPrincipal() instanceof Agent currentAgent) {
-            if (currentAgent.getRole() == Role.SUPER_AGENT) {
-                String garageIdHeader = httpRequest.getHeader("X-Garage-ID");
-                if (garageIdHeader != null && !garageIdHeader.isEmpty()) {
-                    return garageRepository.findById(Long.parseLong(garageIdHeader))
-                            .orElseThrow(() -> new IllegalArgumentException("Garage non trouvé"));
-                }
-            } else if (currentAgent.getGarage() != null) {
-                return currentAgent.getGarage();
-            }
-        }
-        if (requestGarageId != null) {
-            return garageRepository.findById(requestGarageId)
-                    .orElseThrow(() -> new IllegalArgumentException("Garage non trouvé"));
-        }
-        return null;
     }
 
     @Override

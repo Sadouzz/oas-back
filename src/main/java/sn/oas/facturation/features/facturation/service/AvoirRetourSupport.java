@@ -531,7 +531,7 @@ public class AvoirRetourSupport {
                 return;
             }
             recu.setMontant(payeRecu);
-            recu.setDateFin(LocalDateTime.now());
+            if (recu.avanceDisponible().signum() == 0) recu.setDateFin(LocalDateTime.now());
         } else {
             recu.setMontant(payeRecu.add(resteGlobal));
         }

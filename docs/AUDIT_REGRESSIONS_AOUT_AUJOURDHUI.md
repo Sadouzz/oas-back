@@ -1,7 +1,9 @@
 # Audit des régressions OAS — depuis août 2026
 
+Auteur : Codex | Date : 2026-12-10 | Action : Actualiser l’état courant après sécurisation des accès et du contexte garage
+
 **État :** en cours, revue incrémentale par domaine
-**Dernière mise à jour :** 2026-10-04
+**Dernière mise à jour :** 2026-12-10
 **Périmètre :** `oas-front` et `oas-back`, historique Git du 2026-08-01 au 2026-10-03, comparaison comportementale avant/après.
 **Règle de preuve :** une différence de code n'est appelée « régression » que si l'ancienne logique/comportement est identifiable et que l'état courant la casse, la supprime ou la dégrade. Les déplacements de fichiers/packages sont consignés comme réorganisations tant qu'une perte de comportement n'est pas démontrée.
 
@@ -174,11 +176,11 @@ La suppression peut aussi emporter les données enfants reliées en cascade à l
 ### OAS-012 — Les routes fournisseurs et partenaires sont ouvertes sans authentification, y compris en écriture
 
 **Sévérité :** critique (sécurité et données multi-garage)
-**État :** confirmé statiquement dans le code courant et dans l'historique Git.
+**État :** historique confirmé. Au 2026-12-09, les routes fournisseurs sont désormais authentifiées et protégées par droits métier; les routes partenaires restent une exposition publique distincte à traiter.
 
-Le commit `47f5d01d` du 2026-08-11 ajoute `/api/fournisseurs/**` et `/api/partenaires/**` à `permitAll()`. Le motif couvre toutes les méthodes HTTP. Les contrôleurs correspondants exposent sans garde de méthode `POST`, `PUT`, `DELETE` et `PATCH` d'archivage/désarchivage, en plus des routes de lecture. Il est donc possible d'appeler ces opérations sans authentification.
+Le commit `47f5d01d` du 2026-08-11 ajoute `/api/fournisseurs/**` et `/api/partenaires/**` à `permitAll()`. À l'époque, le motif couvre toutes les méthodes HTTP et permet d'appeler sans authentification les opérations de lecture et d'écriture. La correction OAS-012 retire depuis les chemins fournisseurs de `permitAll()`, exige `SUPPLIER_READ` pour les lectures, maintient des droits d'écriture dédiés et vérifie le garage des fournisseurs ciblés par identifiant. Les appels publics au répertoire interne ont été retirés de l'accueil et de la page Partenaires. L'API partenaires n'est pas modifiée par cette correction et reste à traiter séparément.
 
-Pour les fournisseurs, l'impact dépasse la simple modification du référentiel : l'entité est `TenantAware` et porte un filtre Hibernate par `garage_id`, mais `GarageFilterAspect` n'active ce filtre que si le principal est un `Agent` ou un `Technicien`. Une requête anonyme autorisée sur ces routes contourne donc le filtre et les lectures repository peuvent retourner des fournisseurs de plusieurs garages. À la création anonyme, `TenantListener` ne trouve pas d'Agent et ne renseigne pas le garage ; la ligne peut être créée sans garage si la contrainte SQL effective l'accepte. Ce dernier point reste à vérifier sur le schéma déployé.
+Pour les fournisseurs, l'impact dépassait la simple modification du référentiel : l'entité est `TenantAware` et porte un filtre Hibernate par `garage_id`; une requête anonyme autorisée pouvait contourner ce filtre et accéder aux fournisseurs de plusieurs garages. La route de création exige désormais une session et le droit métier de création. La vérification du schéma déployé reste hors de portée de cette correction.
 
 Le contrôleur partenaire permet également les écritures anonymes, mais l'entité partenaire n'est pas rattachée à un garage ; je classe cela comme exposition/modification publique du référentiel, séparément du défaut d'isolation fournisseurs.
 

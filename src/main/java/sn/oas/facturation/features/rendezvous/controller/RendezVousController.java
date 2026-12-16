@@ -23,6 +23,7 @@ import sn.oas.facturation.features.rendezvous.dto.DemandeDerogationPlafondRespon
 import sn.oas.facturation.features.rendezvous.dto.DecisionDerogationPlafondRequest;
 import sn.oas.facturation.features.rendezvous.service.RendezVousService;
 import sn.oas.facturation.shared.exception.BadRequestException;
+import sn.oas.facturation.security.RoleAuthorities;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,7 +40,7 @@ public class RendezVousController {
 
     // --- Agents / Backoffice ---
     @GetMapping
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_READ')")
     @Operation(summary = "Lister tous les rendez-vous avec pagination ou filtrer par client/statut/mot-clé (Agents/Admin)")
     public ResponseEntity<Page<RendezVousListResponse>> getAllRendezVous(
             @RequestParam(required = false) String keyword,
@@ -61,7 +62,7 @@ public class RendezVousController {
     }
 
     @PostMapping("/admin")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_CREATE')")
     @Operation(summary = "Créer un rendez-vous depuis le backoffice/admin")
     public ResponseEntity<RendezVousCreationResult> createRendezVousByAdmin(@RequestBody RendezVousRequest request) {
         String requester = currentUsername();
@@ -70,7 +71,7 @@ public class RendezVousController {
     }
 
     @GetMapping("/client/{clientId}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_READ')")
     @Operation(summary = "Lister les rendez-vous d'un client spécifique avec pagination (Agents/Admin)")
     public ResponseEntity<Page<RendezVousListResponse>> getRendezVousByClientId(
             @PathVariable Long clientId,
@@ -93,12 +94,11 @@ public class RendezVousController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_CLIENT','CLIENT','ROLE_AGENT','AGENT','ROLE_SUPER_AGENT','SUPER_AGENT','ROLE_MASTER','MASTER','ROLE_CHEF_ATELIER','CHEF_ATELIER','ROLE_AGENT_MAGASIN','AGENT_MAGASIN')")
+    @PreAuthorize("hasRole('CLIENT') or @garageAccess.allowed('APPOINTMENT_CREATE')")
     @Operation(summary = "Prendre ou créer un rendez-vous (Client ou Agents/Admin)")
     public ResponseEntity<RendezVousCreationResult> bookRendezVous(@RequestBody RendezVousRequest request) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean isClient = auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_CLIENT") || a.getAuthority().equals("CLIENT"));
+        boolean isClient = RoleAuthorities.hasRole(auth, "CLIENT");
 
         RendezVousCreationResult result;
         if (isClient) {
@@ -169,7 +169,7 @@ public class RendezVousController {
 
     // --- Agents / Backoffice uniquement ---
     @PutMapping("/{id}/statut")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_STATUS')")
     @Operation(summary = "Mettre à jour le statut d'un rendez-vous (Agents/Admin)")
     public ResponseEntity<RendezVousResponse> updateRendezVousStatus(
             @PathVariable Long id,
@@ -181,7 +181,7 @@ public class RendezVousController {
     }
 
     @PostMapping("/{id}/valider")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_VALIDATE')")
     @Operation(summary = "Valider un rendez-vous et créer une fiche atelier (Agents/Admin)")
     public ResponseEntity<RendezVousResponse> validerRendezVous(
             @PathVariable Long id,
@@ -191,7 +191,7 @@ public class RendezVousController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_UPDATE')")
     @Operation(summary = "Modifier un rendez-vous (Agents/Admin, même après validation)")
     public ResponseEntity<RendezVousResponse> updateRendezVous(
             @PathVariable Long id,
@@ -201,7 +201,7 @@ public class RendezVousController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_UPDATE')")
     @Operation(summary = "Modifier partiellement un rendez-vous (Agents/Admin, même après validation)")
     public ResponseEntity<RendezVousResponse> patchRendezVous(
             @PathVariable Long id,
@@ -210,7 +210,7 @@ public class RendezVousController {
     }
 
     @PutMapping("/{id}/date")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_UPDATE')")
     @Operation(summary = "Modifier la date d'un rendez-vous (Agents/Admin, même après validation)")
     public ResponseEntity<RendezVousResponse> updateDate(
             @PathVariable Long id,
@@ -234,7 +234,7 @@ public class RendezVousController {
     }
 
     @PatchMapping("/{id}/date")
-    @PreAuthorize("hasAnyRole('AGENT', 'SUPER_AGENT', 'MASTER', 'CHEF_ATELIER', 'AGENT_MAGASIN')")
+    @PreAuthorize("@garageAccess.allowed('APPOINTMENT_UPDATE')")
     @Operation(summary = "Modifier la date d'un rendez-vous via PATCH (Agents/Admin, même après validation)")
     public ResponseEntity<RendezVousResponse> patchDate(
             @PathVariable Long id,
@@ -275,13 +275,12 @@ public class RendezVousController {
 
     // --- Consultation globale ---
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT', 'ROLE_AGENT', 'AGENT', 'ROLE_SUPER_AGENT', 'SUPER_AGENT', 'ROLE_MASTER', 'MASTER', 'ROLE_CHEF_ATELIER', 'CHEF_ATELIER', 'ROLE_AGENT_MAGASIN', 'AGENT_MAGASIN')")
+    @PreAuthorize("hasRole('CLIENT') or @garageAccess.allowed('APPOINTMENT_READ')")
     @Operation(summary = "Récupérer un rendez-vous par son ID")
     public ResponseEntity<RendezVousResponse> getRendezVousById(@PathVariable Long id) {
         RendezVous rv = rendezvousService.getById(id);
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean isClient = auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_CLIENT") || a.getAuthority().equals("CLIENT"));
+        boolean isClient = RoleAuthorities.hasRole(auth, "CLIENT");
         if (isClient) {
             Client client = clientService.getClientConnecte();
             if (rv.getClient() == null || !rv.getClient().getId().equals(client.getId())) {

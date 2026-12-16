@@ -60,6 +60,9 @@ public class VersementClient implements TenantAware {
 
     private String remarque;
 
+    @Column(name = "date_annulation")
+    private LocalDateTime dateAnnulation;
+
     @Column(name = "date_versement", nullable = false, updatable = false)
     @CreationTimestamp
     private LocalDateTime dateVersement;
@@ -70,6 +73,12 @@ public class VersementClient implements TenantAware {
     @lombok.EqualsAndHashCode.Exclude
     @lombok.ToString.Exclude
     private List<LigneVersementClient> lignes = new ArrayList<>();
+
+    public BigDecimal montantNonImpute() {
+        if (dateAnnulation != null) return BigDecimal.ZERO;
+        return montant.subtract(lignes.stream().map(LigneVersementClient::getMontant)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
 
     public void addLigne(LigneVersementClient ligne) {
         ligne.setVersement(this);

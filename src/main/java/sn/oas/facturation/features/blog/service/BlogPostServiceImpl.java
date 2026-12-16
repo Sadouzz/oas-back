@@ -8,6 +8,7 @@ import sn.oas.facturation.features.blog.data.entity.BlogPost;
 import sn.oas.facturation.features.blog.data.enums.ReactionType;
 import sn.oas.facturation.features.blog.dto.BlogCommentRequest;
 import sn.oas.facturation.features.blog.dto.BlogPostRequest;
+import sn.oas.facturation.features.blog.dto.BlogPostListResponse;
 import sn.oas.facturation.features.blog.repository.BlogCommentRepository;
 import sn.oas.facturation.features.blog.repository.BlogPostRepository;
 
@@ -62,8 +63,14 @@ public class BlogPostServiceImpl implements BlogPostService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<BlogPost> getAllPosts() {
-        return blogPostRepository.findAll();
+    public List<BlogPostListResponse> getAllPosts() {
+        return blogPostRepository.findAllListResponses();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long getCommentCount(Long postId) {
+        return blogCommentRepository.countByPostId(postId);
     }
 
     @Override

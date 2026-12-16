@@ -9,6 +9,7 @@ import sn.oas.facturation.features.vehicule.data.entity.Vehicule;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import sn.oas.facturation.security.RoleAuthorities;
 import org.hibernate.annotations.ColumnDefault;
 
 import jakarta.persistence.Column;
@@ -91,6 +92,6 @@ public class Client extends User {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_CLIENT"));
+        return List.of(new SimpleGrantedAuthority(RoleAuthorities.forRole("CLIENT")));
     }
 }

@@ -14,7 +14,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/client-portal")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyAuthority('CLIENT', 'ROLE_CLIENT')")
+@PreAuthorize("hasRole('CLIENT')")
 @Tag(name = "Portail Client (BFF)", description = "Endpoints optimisés dédiés à l'espace client")
 public class ClientPortalController {
 

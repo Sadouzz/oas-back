@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!run.py
+!migrate_legacy_mysql_dump.py
+!facturation_oasdb.sql.enc
+!supplier-fk.sql
