@@ -589,6 +589,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
         if (ordreReparation.getStatut() == StatutOrdreReparation.LIVRE
                 && request.getStatut() != null && request.getStatut() != StatutOrdreReparation.LIVRE)
             throw new IllegalArgumentException("Un ordre livré ne peut pas revenir à une étape précédente.");
+        StatutOrdreReparation ancienStatut = ordreReparation.getStatut();
         if (request.getStatut() != null) {
             verifierTransitionStatut(ordreReparation, request.getStatut());
             verifierDiagnosticTermineAvantProgression(ordreReparation, request.getStatut());
@@ -719,6 +720,11 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
                 // proformaService.create already sets OrdreReparation status to
                 // EN_ATTENTE_PROFORMA
             }
+        }
+
+        if (ordreReparation.getStatut() == StatutOrdreReparation.PROFORMA
+                && ancienStatut != StatutOrdreReparation.PROFORMA) {
+            envoyerProformaAutomatique(ordreReparation);
         }
 
         return ordreReparation;
@@ -874,7 +880,9 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
         fiche.setUpdatedAt(LocalDateTime.now());
         OrdreReparation savedFiche = ordreReparationRepository.save(fiche);
 
-        if (newStatut != ancienStatut && newStatut == StatutOrdreReparation.ORDRE_DE_TRAVAIL) {
+        if (newStatut != ancienStatut && newStatut == StatutOrdreReparation.PROFORMA) {
+            envoyerProformaAutomatique(savedFiche);
+        } else if (newStatut != ancienStatut && newStatut == StatutOrdreReparation.ORDRE_DE_TRAVAIL) {
             agentNotificationService.notifyRoleInGarage(Role.AGENT_MAGASIN, savedFiche.getGarage(),
                     "Ordre de travail pour " + savedFiche.getNumero(),
                     "La fiche " + savedFiche.getNumero() + " est passée en Ordre de Travail.");
@@ -897,6 +905,17 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
         }
 
         return savedFiche;
+    }
+
+    private void envoyerProformaAutomatique(OrdreReparation ordre) {
+        if (ordre == null || ordre.getId() == null || proformaService == null) {
+            return;
+        }
+        proformaRepository.findByOrdreReparationId(ordre.getId()).ifPresent(proforma -> {
+            if (!Boolean.TRUE.equals(proforma.getVisibleClient())) {
+                proformaService.validerEnvoi(proforma.getId());
+            }
+        });
     }
 
     @Override
@@ -1632,9 +1651,14 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public StepProformaResponseDto getStepProforma(Long id) {
         OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        if (ordre.getStatut() == StatutOrdreReparation.PROFORMA
+                && ordre.getProforma() != null
+                && !Boolean.TRUE.equals(ordre.getProforma().getVisibleClient())) {
+            envoyerProformaAutomatique(ordre);
+        }
         StepProformaResponseDto dto = new StepProformaResponseDto();
         dto.setId(ordre.getId());
         dto.setNumero(ordre.getNumero());
@@ -2400,8 +2424,13 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
     @Transactional
     public StepProformaDto updateStepProforma(Long id, StepProformaDto dto) {
         OrdreReparation ordre = ordreReparationRepository.findById(id).map(GarageAccess::inCurrentGarage).orElseThrow(() -> new RuntimeException("Fiche Atelier non trouvée"));
+        StatutOrdreReparation ancienStatut = ordre.getStatut();
         updateBaseStepFields(ordre, dto);
-        ordreReparationRepository.save(ordre);
+        ordre = ordreReparationRepository.save(ordre);
+        if (ordre.getStatut() == StatutOrdreReparation.PROFORMA
+                && ancienStatut != StatutOrdreReparation.PROFORMA) {
+            envoyerProformaAutomatique(ordre);
+        }
         return dto;
     }
 
