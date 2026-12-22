@@ -363,7 +363,9 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
             ordre.setStatut(StatutOrdreReparation.BL);
             orRepository.save(ordre);
         }
-        return BonDeLivraisonResponse.from(repository.save(bl));
+        BonDeLivraison saved = repository.save(bl);
+        appliquerSortieReelleBl(saved, Map.of());
+        return BonDeLivraisonResponse.from(saved);
     }
 
     /**
@@ -417,6 +419,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
                 ? repository.findByOrdreReparationId(ordre.getId())
                 : (ot != null ? repository.findByOrdreTravailId(ot.getId()) : Optional.empty());
         BonDeLivraison bl;
+        Map<Long, Integer> anciennesQtesPdp = Map.of();
         if (existantOpt.isPresent()) {
             bl = existantOpt.get();
             if (bl.getOrdreReparation() == null && ordre != null) {
@@ -432,6 +435,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
             if (remarque != null && !remarque.isBlank()) {
                 bl.setRemarque(remarque);
             }
+            anciennesQtesPdp = extraireQtesPdp(bl);
             bl.getLignesFacturationPieces().clear();
             bl.getLignesFacturationMainDoeuvres().clear();
         } else {
@@ -534,6 +538,7 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
         bl.setMontantTotal(ht.add(montantTVA));
 
         BonDeLivraison saved = repository.save(bl);
+        appliquerSortieReelleBl(saved, anciennesQtesPdp);
 
         if (ordre.getStatut() == StatutOrdreReparation.ORDRE_DE_TRAVAIL
                 || ordre.getStatut() == StatutOrdreReparation.PROFORMA) {
@@ -663,27 +668,17 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
         }
         for (var row : copyPieces(bl, facture)) facture.getLignesFacturationPieces().add(row);
         for (var row : copyMo(bl, facture)) facture.getLignesFacturationMainDoeuvres().add(row);
-        for (var l : facture.getLignesFacturationPieces()) {
-            if (l.getPiece() instanceof PDP p) {
-                double before = p.getQteReelle() == null ? p.getStockMagasin() + p.getStockAtelier() : p.getQteReelle();
-                p.setQteReelle(Math.max(0, before - l.getQuantite()));
-                pieceRepository.save(p);
-                mouvementRepository.save(PieceMouvement.builder().type(TypeMouvement.SORTIE_REELLE).quantite((double) l.getQuantite())
-                        .stockMagasinAvant(p.getStockMagasin()).stockAtelierAvant(p.getStockAtelier()).stockMagasinApres(p.getStockMagasin())
-                        .stockAtelierApres(p.getStockAtelier()).stockReelApres(p.getQteReelle()).numDocument(facture.getNumero())
-                        .typeDocument("Facture").numeroSerie(p.getReference())
-                        .immatriculation(bl.getVehicule() != null ? bl.getVehicule().getImmatriculation() : "")
-                        .motif("Facture " + facture.getNumero()).piece(p).agent(facture.getAgent()).garage(bl.getGarage())
-                        .prenom(bl.getClient() != null ? bl.getClient().getFirstName() : "")
-                        .nom(bl.getClient() != null ? bl.getClient().getLastName() : "").build());
-            }
-        }
         if (ordre != null) {
             passerOrdreEnFacturation(ordre);
             if (ordre.getProforma() != null) {
                 ordre.getProforma().setStatut(StatutFacturation.CONVERTIE);
             }
         }
+        bl.setTvaApplicable(appliquerTVA);
+        bl.setMontantTVA(tva);
+        bl.setMontantTTC(montantTtc);
+        bl.setMontantTotal(montantTtc);
+        repository.save(bl);
         return factureRepository.save(facture);
     }
 
@@ -768,7 +763,95 @@ public class BonDeLivraisonServiceImpl implements BonDeLivraisonService {
                 ordre.getProforma().setStatut(StatutFacturation.CONVERTIE);
             }
         }
+        bl.setTvaApplicable(false);
+        bl.setMontantTVA(BigDecimal.ZERO);
+        bl.setMontantTTC(bl.getMontantHT());
+        bl.setMontantTotal(bl.getMontantHT());
+        repository.save(bl);
         return noteRepository.save(note);
+    }
+
+    private Map<Long, Integer> extraireQtesPdp(BonDeLivraison bl) {
+        Map<Long, Integer> qtes = new LinkedHashMap<>();
+        if (bl == null || bl.getLignesFacturationPieces() == null) {
+            return qtes;
+        }
+        for (LigneFacturationPiece l : bl.getLignesFacturationPieces()) {
+            if (l.getPiece() == null || l.getQuantite() == null || l.getQuantite() <= 0) continue;
+            PieceDetache unproxied = (PieceDetache) org.hibernate.Hibernate.unproxy(l.getPiece());
+            if (unproxied instanceof PDP p && p.getId() != null) {
+                qtes.merge(p.getId(), l.getQuantite(), Integer::sum);
+            }
+        }
+        return qtes;
+    }
+
+    /**
+     * Décrémente le stock réel des pièces PDP lors de la création (ou mise à jour) du BL
+     * et trace uniquement dans l'historique des pièces (PieceMouvement), sans toucher à l'historique BS.
+     */
+    private void appliquerSortieReelleBl(BonDeLivraison bl, Map<Long, Integer> anciennesQtesPdp) {
+        if (bl == null || bl.getLignesFacturationPieces() == null) {
+            return;
+        }
+        Map<Long, Integer> nouvellesQtesPdp = new LinkedHashMap<>();
+        Map<Long, PDP> pdpParId = new LinkedHashMap<>();
+        for (LigneFacturationPiece l : bl.getLignesFacturationPieces()) {
+            if (l.getPiece() == null || l.getQuantite() == null || l.getQuantite() <= 0) continue;
+            PieceDetache unproxied = (PieceDetache) org.hibernate.Hibernate.unproxy(l.getPiece());
+            if (unproxied instanceof PDP p && p.getId() != null) {
+                nouvellesQtesPdp.merge(p.getId(), l.getQuantite(), Integer::sum);
+                pdpParId.putIfAbsent(p.getId(), p);
+            }
+        }
+
+        java.util.Set<Long> pieceIds = new java.util.LinkedHashSet<>();
+        pieceIds.addAll(nouvellesQtesPdp.keySet());
+        pieceIds.addAll(anciennesQtesPdp.keySet());
+
+        for (Long pieceId : pieceIds) {
+            int nouvelleQte = nouvellesQtesPdp.getOrDefault(pieceId, 0);
+            int ancienneQte = anciennesQtesPdp.getOrDefault(pieceId, 0);
+            int delta = nouvelleQte - ancienneQte;
+            if (delta == 0) continue;
+
+            PDP p = pdpParId.get(pieceId);
+            if (p == null) {
+                PieceDetache loaded = pieceRepository.findById(pieceId).orElse(null);
+                if (loaded != null) {
+                    PieceDetache unproxied = (PieceDetache) org.hibernate.Hibernate.unproxy(loaded);
+                    if (unproxied instanceof PDP pdp) {
+                        p = pdp;
+                    }
+                }
+            }
+            if (p == null) continue;
+
+            double before = p.getQteReelle() == null ? p.getStockMagasin() + p.getStockAtelier() : p.getQteReelle();
+            double apres = delta > 0 ? Math.max(0.0, before - delta) : before + Math.abs(delta);
+            p.setQteReelle(apres);
+            pieceRepository.save(p);
+
+            mouvementRepository.save(PieceMouvement.builder()
+                    .type(delta > 0 ? TypeMouvement.SORTIE_REELLE : TypeMouvement.AJUSTEMENT)
+                    .quantite((double) Math.abs(delta))
+                    .stockMagasinAvant(p.getStockMagasin())
+                    .stockAtelierAvant(p.getStockAtelier())
+                    .stockMagasinApres(p.getStockMagasin())
+                    .stockAtelierApres(p.getStockAtelier())
+                    .stockReelApres(p.getQteReelle())
+                    .numDocument(bl.getNumero())
+                    .typeDocument("Bon de livraison")
+                    .numeroSerie(p.getReference())
+                    .immatriculation(bl.getVehicule() != null ? bl.getVehicule().getImmatriculation() : "")
+                    .motif("Bon de livraison " + bl.getNumero())
+                    .piece(p)
+                    .agent(bl.getAgent())
+                    .garage(bl.getGarage())
+                    .prenom(bl.getClient() != null ? bl.getClient().getFirstName() : "")
+                    .nom(bl.getClient() != null ? bl.getClient().getLastName() : "")
+                    .build());
+        }
     }
 
     private List<LigneFacturationPiece> copyPieces(BonDeLivraison source, Facturation target) {

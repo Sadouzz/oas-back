@@ -317,6 +317,10 @@ public class ProformaServiceImpl implements ProformaService {
             "Nouveau Proforma", 
             "Le proforma " + saved.getNumero() + " a été généré et est en attente.");
 
+        if (ordreReparation != null) {
+            saved = validerEnvoi(saved.getId());
+        }
+
         return saved;
     }
 
@@ -627,23 +631,31 @@ public class ProformaServiceImpl implements ProformaService {
 
         if (firstClientPublication) {
             var ownerAtWork = resolveProformaClient(saved);
-            if (ownerAtWork == null) return saved;
+            if (ownerAtWork == null) {
+                log.warn("Proforma {} : aucun client rattaché, email non envoyé", saved.getNumero());
+                return saved;
+            }
 
             notificationService.sendInAppNotification(ownerAtWork, "Proforma disponible",
                     "Le proforma " + saved.getNumero() + " est disponible dans votre espace client pour consultation et validation.");
             String email = ownerAtWork.getEmail();
-            if (email != null && !email.isEmpty()) {
-                Long proformaId = saved.getId();
+            if (email != null && !email.isBlank()) {
                 String proformaNumero = saved.getNumero();
                 String noticeTimbreFiscal = noticeTimbreFiscalEmail(saved);
+                byte[] pdfBytes = proformaGenerator.genererProformaPdf(saved, "AVEC_ENTETE");
+                String emailTrimmed = email.trim();
+                log.info("Programmation de l'envoi email du proforma {} vers {}", proformaNumero, emailTrimmed);
                 mailDeliveryAsyncService.sendEmailWithPdfAttachmentAsync(
-                        email,
+                        emailTrimmed,
                         "Votre proposition de travaux · " + proformaNumero,
                         clientEmailTemplateService.proforma(ownerAtWork.getFirstName(), proformaNumero, noticeTimbreFiscal),
                         "proforma_" + proformaNumero + ".pdf",
-                        () -> generatePdf(proformaId),
+                        () -> pdfBytes,
                         true
                 );
+            } else {
+                log.warn("Proforma {} : le client {} {} n'a pas d'adresse email, envoi ignoré",
+                        saved.getNumero(), ownerAtWork.getFirstName(), ownerAtWork.getLastName());
             }
         }
 
