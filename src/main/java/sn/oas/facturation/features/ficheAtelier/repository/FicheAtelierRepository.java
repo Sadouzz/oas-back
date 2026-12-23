@@ -11,4 +11,6 @@ public interface FicheAtelierRepository extends JpaRepository<FicheAtelier, Long
     Optional<FicheAtelier> findByRendezVousId(Long rendezVousId);
     boolean existsByRendezVousId(Long rendezVousId);
     boolean existsByOrdreReparationId(Long ordreReparationId);
+
+    boolean existsByVehiculeIdAndIdGreaterThan(Long vehiculeId, Long id);
 }
