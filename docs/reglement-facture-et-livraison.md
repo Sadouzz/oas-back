@@ -1,4 +1,4 @@
-Auteur : Codex | Date : 2026-12-02 | Action : documenter l’encaissement par reçu client avant la livraison
+Auteur : Codex | Date : 2026-12-22 | Action : préciser la restitution avec note de prix
 
 # Règlement d'une facture dans le workflow OR
 
@@ -14,7 +14,9 @@ Quand la facture de l'OR est soldée, l'écran poursuit vers la livraison. La re
 
 ## Poursuivre sans paiement
 
-L'agent peut aussi choisir explicitement de passer à la livraison sans encaisser. Cette action ne crée aucun reçu et ne change pas le montant payé ni le reste à payer. La facture reste impayée ou partiellement payée. Le backend autorise la restitution si l'ordre est à l'étape Facturation ou Prêt à livrer, que le BL et la facture existent et que les justificatifs de restitution requis sont fournis ; le règlement n'est pas une condition de livraison.
+L'agent peut aussi choisir explicitement de passer à la livraison sans encaisser. Cette action ne crée aucun reçu et ne change pas le montant payé ni le reste à payer. La facture ou la note de prix reste impayée ou partiellement payée. Le backend autorise la restitution si l'ordre est à l'étape Facturation ou Prêt à livrer, que le BL et une facture ou une note de prix liée à ce BL existent et que les justificatifs de restitution requis sont fournis. Le règlement n'est pas une condition de livraison.
+
+Une note de prix créée depuis le BL et rattachée au même OR permet également la restitution. Les contrôles de signature, de garantie et de restitution unique restent applicables. Le solde de la note demeure dû.
 
 ## Encaissements partiels
 

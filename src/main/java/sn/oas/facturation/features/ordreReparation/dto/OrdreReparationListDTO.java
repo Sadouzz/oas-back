@@ -22,7 +22,7 @@ public record OrdreReparationListDTO(
                 Boolean hasPiecesOrMo) {
 
         public record VehiculeSummary(
-                        // Long id,
+                        Long id,
                         String immatriculation,
                         String marque,
                         String modele,
@@ -30,7 +30,7 @@ public record OrdreReparationListDTO(
         }
 
         public record ClientSummary(
-                        // Long id,
+                        Long id,
                         String firstName,
                         String lastName
         // String phone
@@ -46,7 +46,7 @@ public record OrdreReparationListDTO(
                 if (o.getClient() != null || (o.getVehicule() != null && o.getVehicule().getClient() != null)) {
                         var c = o.getClient() != null ? o.getClient() : o.getVehicule().getClient();
                         clientSummary = new ClientSummary(
-                                        // c.getId(),
+                                        c.getId(),
                                         c.getFirstName(),
                                         c.getLastName()
                         // c.getPhone()
@@ -59,7 +59,7 @@ public record OrdreReparationListDTO(
                 VehiculeSummary vehiculeSummary = null;
                 if (o.getVehicule() != null) {
                         vehiculeSummary = new VehiculeSummary(
-                                        // o.getVehicule().getId(),
+                                        o.getVehicule().getId(),
                                         o.getVehicule().getImmatriculation(),
                                         o.getVehicule().getMarque(),
                                         o.getVehicule().getModele(),

@@ -929,8 +929,14 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
         if (!bonDeLivraisonRepository.existsByOrdreReparationId(ordre.getId())) {
             throw new IllegalArgumentException("Créez le bon de livraison à partir des bons de sortie avant de restituer le véhicule.");
         }
-        if (factureRepository.findFirstByOrdreReparationId(ordre.getId()).isEmpty()) {
-            throw new IllegalArgumentException("La facture doit être créée à partir du bon de livraison avant de restituer le véhicule.");
+        boolean hasFacture = factureRepository.findFirstByOrdreReparationId(ordre.getId()).isPresent();
+        var noteDuBon = hasFacture ? java.util.Optional.<sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix>empty()
+                : bonDeLivraisonRepository.findByOrdreReparationId(ordre.getId())
+                .flatMap(bl -> noteDePrixRepository.findByBonDeLivraisonId(bl.getId()))
+                .filter(note -> note.getOrdreReparation() != null
+                        && ordre.getId().equals(note.getOrdreReparation().getId()));
+        if (!hasFacture && noteDuBon.isEmpty()) {
+            throw new IllegalArgumentException("Créez une facture ou une note de prix à partir du bon de livraison avant la restitution.");
         }
         FicheAtelier fiche = ordre.getFicheAtelier();
         if (ordre.getDateRestitution() != null) {
@@ -964,7 +970,7 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
                     "La restitution de votre véhicule " + saved.getVehicule().getImmatriculation()
                             + " a été enregistrée. Votre garantie est de " + duree + " mois.");
         }
-        envoyerEmailRestitution(saved, client, duree);
+        envoyerEmailRestitution(saved, client, duree, noteDuBon.orElse(null));
         return saved;
     }
 
@@ -972,13 +978,15 @@ public class OrdreReparationServiceImpl implements OrdreReparationService {
      * Envoie au client, après validation de la transaction, l'email de restitution avec
      * la facture si elle est validée, sinon la note de prix de l'ordre.
      */
-    private void envoyerEmailRestitution(OrdreReparation ordre, Client client, int garantieMois) {
+    private void envoyerEmailRestitution(OrdreReparation ordre, Client client, int garantieMois,
+            sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix noteDuBon) {
         if (client == null || client.getEmail() == null || client.getEmail().isBlank()) return;
         String email = client.getEmail();
         String immat = ordre.getVehicule() == null ? "" : ordre.getVehicule().getImmatriculation();
         var facture = factureRepository.findFirstByOrdreReparationId(ordre.getId())
                 .filter(f -> f.getDateValidation() != null);
         var note = facture.isPresent() ? java.util.Optional.<sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix>empty()
+                : noteDuBon != null ? java.util.Optional.of(noteDuBon)
                 : noteDePrixRepository.findFirstByOrdreReparationId(ordre.getId());
         String sujet = "Restitution de votre véhicule · " + ordre.getNumero();
         Runnable envoi;

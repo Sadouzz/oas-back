@@ -11,8 +11,10 @@ import sn.oas.facturation.features.client.repository.ClientRepository;
 import sn.oas.facturation.features.client.service.PolitiqueFinanciereClientService;
 import sn.oas.facturation.features.garage.data.entity.Garage;
 import sn.oas.facturation.features.garage.repository.GarageRepository;
+import sn.oas.facturation.features.ficheAtelier.repository.FicheAtelierRepository;
 import sn.oas.facturation.features.notification.service.AgentNotificationService;
 import sn.oas.facturation.features.notification.service.NotificationService;
+import sn.oas.facturation.features.ordreReparation.data.enums.StatutOrdreReparation;
 import sn.oas.facturation.features.ordreReparation.service.OrdreReparationService;
 import sn.oas.facturation.features.rendezvous.data.entity.RendezVous;
 import sn.oas.facturation.features.rendezvous.data.entity.DemandeDerogationPlafond;
@@ -40,6 +42,7 @@ class RendezVousServiceImplTest {
 
     @Mock RendezVousRepository rendezvousRepository;
     @Mock VehiculeRepository vehiculeRepository;
+    @Mock FicheAtelierRepository ficheAtelierRepository;
     @Mock ClientRepository clientRepository;
     @Mock GarageRepository garageRepository;
     @Mock NotificationService notificationService;
@@ -79,6 +82,8 @@ class RendezVousServiceImplTest {
                 .statut(RendezVousStatus.EN_ATTENTE)
                 .build();
         lenient().when(rendezvousRepository.findById(12L)).thenReturn(Optional.of(rendezVous));
+        lenient().when(vehiculeRepository.findByIdForOwnershipChange(anyLong()))
+                .thenAnswer(invocation -> vehiculeRepository.findById(invocation.getArgument(0)));
     }
 
     @Test
@@ -129,6 +134,39 @@ class RendezVousServiceImplTest {
                 garage,
                 "Nouvelle demande de rendez-vous",
                 "Une demande de rendez-vous pour le " + result.rendezVous().dateRendezVous() + " est en attente de confirmation.");
+    }
+
+    @Test
+    void refusesAppointmentWhenWorkshopFileIsOpen() {
+        Vehicule vehicule = Vehicule.builder().client(client).immatriculation("DK-7788-AA").build();
+        vehicule.setId(77L);
+        when(clientRepository.findByIdForUpdate(client.getId())).thenReturn(Optional.of(client));
+        when(vehiculeRepository.findById(77L)).thenReturn(Optional.of(vehicule));
+        when(ficheAtelierRepository.existsOpenForVehicule(77L)).thenReturn(true);
+
+        BadRequestException error = assertThrows(BadRequestException.class,
+                () -> service.bookRendezVous(client,
+                        new RendezVousRequest(LocalDateTime.now().plusDays(1), "Diagnostic", 77L, 3L),
+                        "awa@example.com"));
+
+        assertEquals("Ce véhicule a déjà une fiche atelier ouverte.", error.getMessage());
+        verify(rendezvousRepository, never()).save(any());
+    }
+
+    @Test
+    void refusesAppointmentWhileOrderIsAwaitingDelivery() {
+        Vehicule vehicule = Vehicule.builder().client(client).immatriculation("DK-7788-AA").build();
+        vehicule.setId(77L);
+        when(clientRepository.findByIdForUpdate(client.getId())).thenReturn(Optional.of(client));
+        when(vehiculeRepository.findById(77L)).thenReturn(Optional.of(vehicule));
+        when(ordreReparationService.existsByVehiculeIdAndStatutNotIn(
+                77L, java.util.List.of(StatutOrdreReparation.LIVRE))).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () -> service.bookRendezVous(client,
+                new RendezVousRequest(LocalDateTime.now().plusDays(1), "Diagnostic", 77L, 3L),
+                "awa@example.com"));
+
+        verify(rendezvousRepository, never()).save(any());
     }
 
     @Test
@@ -241,6 +279,7 @@ class RendezVousServiceImplTest {
                 .origine("CLIENT").demandeur("awa@example.com").build();
         when(demandeDerogationRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(demande));
         when(clientRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(client));
+        when(vehiculeRepository.findById(77L)).thenReturn(Optional.of(vehicule));
         when(documentNumberGeneratorService.generateNextNumber(garage,
                 sn.oas.facturation.shared.documentNumber.DocumentType.RDV)).thenReturn("RDV-DK-042");
         when(rendezvousRepository.save(any(RendezVous.class))).thenAnswer(invocation -> invocation.getArgument(0));

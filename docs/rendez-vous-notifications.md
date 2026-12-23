@@ -1,6 +1,10 @@
-Auteur : Codex | Date : 2026-10-13 | Action : documenter la distribution, les événements et les canaux email/WhatsApp
+Auteur : Codex | Date : 2026-12-23 | Action : préciser le contrôle du véhicule et la décision dans l’email proforma
 
 # Notifications et création de rendez-vous
+
+## Disponibilité du véhicule
+
+Une demande de rendez-vous est refusée lorsqu'une fiche atelier est ouverte pour le véhicule ou qu'un ordre de réparation n'est pas livré, y compris aux étapes Facturation et Prêt à livrer. Le contrôle est fait côté serveur pour les demandes client, les créations par agent et l'approbation d'une dérogation. La transaction verrouille le véhicule pendant la vérification afin de coordonner la création du rendez-vous avec celle d'une fiche atelier.
 
 ## Décisions de statut
 
@@ -21,7 +25,7 @@ Le numéro public affiché sur le site est réservé aux demandes entrantes et c
 ## Emails et notifications des documents
 
 - Une demande ou une décision de rendez-vous passe par le service de notification client, qui persiste l’alerte in-app et tente aussi push, WebSocket et email après commit.
-- Le proforma reste interne tant qu’il n’est pas publié. Sa première publication côté client déclenche une notification in-app et un email avec le PDF ; les publications suivantes ne renvoient pas le message. La conversion en facture envoie la facture au client et notifie l’agent du garage.
+- Le proforma reste interne tant qu’il n’est pas publié. Sa première publication côté client déclenche une notification in-app et un email avec le PDF et deux liens de décision, Accepter et Refuser. Les publications suivantes ne renvoient pas le message. Un nouvel envoi explicite émet de nouveaux liens et rend les précédents invalides. La conversion en facture envoie la facture au client et notifie l’agent du garage.
 - Le récapitulatif de fiche atelier et les conditions de réparation sont envoyés par email après création ; le client reçoit aussi une notification in-app. L’ordre de réparation et ses étapes principales conservent leurs emails et ajoutent une alerte in-app au même client historique que celui enregistré sur l’ordre.
 - La création d’une facture informe le client dans son espace et par email avec le PDF. Les agents concernés sont ciblés par garage.
 - Le dépôt ne comporte pas de conversion d’un bon de livraison client en facture : la route « bons de livraison » correspond actuellement au flux de réception fournisseur. Aucun message de conversion ne peut donc y être ajouté sans introduire d’abord ce workflow métier.

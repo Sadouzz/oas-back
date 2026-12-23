@@ -132,7 +132,7 @@ class FicheAtelierKilometrageTest {
         rendezVous.setVehicule(vehicule);
         rendezVous.setGarage(new Garage());
         when(clientRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(client));
-        when(vehiculeRepository.findById(2L)).thenReturn(Optional.of(vehicule));
+        when(vehiculeRepository.findByIdForOwnershipChange(2L)).thenReturn(Optional.of(vehicule));
         when(rendezVousRepository.findById(3L)).thenReturn(Optional.of(rendezVous));
         FicheAtelierRequest request = requete(kilometrage);
         request.setRendezVousId(3L);

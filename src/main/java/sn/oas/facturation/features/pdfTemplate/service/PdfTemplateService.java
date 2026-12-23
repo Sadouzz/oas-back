@@ -212,7 +212,7 @@ public class PdfTemplateService {
         for (String type : requested) {
             if (type == null || type.isBlank()) throw new BadRequestException("Sélectionnez au moins un type de document.");
             String value = normalizeType(type);
-            if (!List.of("FACTURE", "PROFORMA", "DEVIS_PREVISIONNEL", "BON_COMMANDE", "BON_RECEPTION", "AVOIR_HT", "AVOIR_TTC", "DIAGNOSTIC").contains(value)) {
+            if (!List.of("FACTURE", "PROFORMA", "DEVIS_PREVISIONNEL", "BON_COMMANDE", "BON_RECEPTION", "AVOIR_HT", "AVOIR_TTC", "DIAGNOSTIC", "ORDRE_TRAVAIL").contains(value)) {
                 throw new BadRequestException("Type de document non pris en charge : " + value);
             }
             normalized.add(value);
@@ -351,7 +351,7 @@ public class PdfTemplateService {
     }
     private boolean supportsPresentation(String type) {
         return List.of("FACTURE", "PROFORMA", "DEVIS_PREVISIONNEL", "BON_COMMANDE", "BON_RECEPTION",
-                "AVOIR_HT", "AVOIR_TTC", "DIAGNOSTIC").contains(type);
+                "AVOIR_HT", "AVOIR_TTC", "DIAGNOSTIC", "ORDRE_TRAVAIL").contains(type);
     }
     private String interpolate(String text, Map<String, String> tokens) {
         if (text == null || tokens == null) return text == null ? "" : text;

@@ -9,6 +9,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import sn.oas.facturation.features.user.service.GarageAccess;
 import sn.oas.facturation.features.pdfGenerator.service.HtmlToPdfService;
 import sn.oas.facturation.features.pdfGenerator.service.ProformaGenerator;
@@ -641,17 +643,16 @@ public class ProformaServiceImpl implements ProformaService {
             String email = ownerAtWork.getEmail();
             if (email != null && !email.isBlank()) {
                 String proformaNumero = saved.getNumero();
-                String noticeTimbreFiscal = noticeTimbreFiscalEmail(saved);
                 byte[] pdfBytes = proformaGenerator.genererProformaPdf(saved, "AVEC_ENTETE");
                 String emailTrimmed = email.trim();
+                String html = preparerEmailAvecDecision(saved, ownerAtWork);
                 log.info("Programmation de l'envoi email du proforma {} vers {}", proformaNumero, emailTrimmed);
-                mailDeliveryAsyncService.sendEmailWithPdfAttachmentAsync(
+                envoyerEmailAutomatiqueApresCommit(
                         emailTrimmed,
                         "Votre proposition de travaux · " + proformaNumero,
-                        clientEmailTemplateService.proforma(ownerAtWork.getFirstName(), proformaNumero, noticeTimbreFiscal),
+                        html,
                         "proforma_" + proformaNumero + ".pdf",
-                        () -> pdfBytes,
-                        true
+                        pdfBytes
                 );
             } else {
                 log.warn("Proforma {} : le client {} {} n'a pas d'adresse email, envoi ignoré",
@@ -660,6 +661,22 @@ public class ProformaServiceImpl implements ProformaService {
         }
 
         return saved;
+    }
+
+    private void envoyerEmailAutomatiqueApresCommit(String email, String sujet, String html,
+            String nomFichier, byte[] pdfBytes) {
+        Runnable envoi = () -> mailDeliveryAsyncService.sendEmailWithPdfAttachmentAsync(
+                email, sujet, html, nomFichier, () -> pdfBytes, true);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    envoi.run();
+                }
+            });
+        } else {
+            envoi.run();
+        }
     }
 
     @Override
@@ -691,21 +708,8 @@ public class ProformaServiceImpl implements ProformaService {
             proforma.setStatut(StatutFacturation.EN_ATTENTE);
         }
         proforma.setVisibleClient(true);
-        long previousIssuedAt = proforma.getEmailDecisionTokenIssuedAtMillis() == null
-                ? 0L : proforma.getEmailDecisionTokenIssuedAtMillis();
-        long issuedAtMillis = Math.max(System.currentTimeMillis(), previousIssuedAt + 1L);
-        proforma.setEmailDecisionTokenIssuedAtMillis(issuedAtMillis);
-        Proforma saved = proformaRepository.save(proforma);
-
-        String acceptToken = jwtUtil.generateProformaEmailActionToken(
-                saved.getId(), client.getId(), emailClient, "ACCEPTER", issuedAtMillis);
-        String rejectToken = jwtUtil.generateProformaEmailActionToken(
-                saved.getId(), client.getId(), emailClient, "REFUSER", issuedAtMillis);
-        String baseUrl = frontendUrl.replaceAll("/+$", "");
-        String acceptUrl = baseUrl + "/proforma-decision?token=" + URLEncoder.encode(acceptToken, StandardCharsets.UTF_8);
-        String rejectUrl = baseUrl + "/proforma-decision?token=" + URLEncoder.encode(rejectToken, StandardCharsets.UTF_8);
-        String html = clientEmailTemplateService.proformaAvecDecision(
-                client.getFirstName(), saved.getNumero(), acceptUrl, rejectUrl);
+        String html = preparerEmailAvecDecision(proforma, client);
+        Proforma saved = proforma;
         String numeroFichier = (saved.getNumero() == null ? id.toString() : saved.getNumero())
                 .replaceAll("[^A-Za-z0-9._-]", "_");
 
@@ -724,6 +728,25 @@ public class ProformaServiceImpl implements ProformaService {
                     "Le serveur de messagerie n'a pas accepté l'e-mail. Le proforma n'a pas été déclaré envoyé; réessayez.");
         }
         return new ProformaEmailSendResponse(emailClient, Boolean.TRUE.equals(saved.getVisibleClient()));
+    }
+
+    private String preparerEmailAvecDecision(Proforma proforma, Client client) {
+        String emailClient = client.getEmail().trim();
+        long previousIssuedAt = proforma.getEmailDecisionTokenIssuedAtMillis() == null
+                ? 0L : proforma.getEmailDecisionTokenIssuedAtMillis();
+        long issuedAtMillis = Math.max(System.currentTimeMillis(), previousIssuedAt + 1L);
+        proforma.setEmailDecisionTokenIssuedAtMillis(issuedAtMillis);
+        proformaRepository.save(proforma);
+
+        String acceptToken = jwtUtil.generateProformaEmailActionToken(
+                proforma.getId(), client.getId(), emailClient, "ACCEPTER", issuedAtMillis);
+        String rejectToken = jwtUtil.generateProformaEmailActionToken(
+                proforma.getId(), client.getId(), emailClient, "REFUSER", issuedAtMillis);
+        String baseUrl = frontendUrl.replaceAll("/+$", "");
+        String acceptUrl = baseUrl + "/proforma-decision?token=" + URLEncoder.encode(acceptToken, StandardCharsets.UTF_8);
+        String rejectUrl = baseUrl + "/proforma-decision?token=" + URLEncoder.encode(rejectToken, StandardCharsets.UTF_8);
+        return clientEmailTemplateService.proformaAvecDecision(
+                client.getFirstName(), proforma.getNumero(), acceptUrl, rejectUrl, noticeTimbreFiscalEmail(proforma));
     }
 
     @Override

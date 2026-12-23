@@ -14,6 +14,7 @@ import sn.oas.facturation.features.client.repository.ClientRepository;
 import sn.oas.facturation.features.client.service.PolitiqueFinanciereClientService;
 import sn.oas.facturation.features.garage.data.entity.Garage;
 import sn.oas.facturation.features.garage.repository.GarageRepository;
+import sn.oas.facturation.features.ficheAtelier.repository.FicheAtelierRepository;
 import sn.oas.facturation.features.notification.service.NotificationService;
 import sn.oas.facturation.features.notification.service.AgentNotificationService;
 import sn.oas.facturation.features.ordreReparation.data.enums.StatutOrdreReparation;
@@ -50,6 +51,7 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     private final RendezVousRepository rendezvousRepository;
     private final VehiculeRepository vehiculeRepository;
+    private final FicheAtelierRepository ficheAtelierRepository;
     private final ClientRepository clientRepository;
     private final GarageRepository garageRepository;
     private final NotificationService notificationService;
@@ -137,6 +139,11 @@ public class RendezVousServiceImpl implements RendezVousService {
 
     private void validateNoExistingWorkflow(Vehicule vehicule) {
         if (vehicule == null) return;
+        vehiculeRepository.findByIdForOwnershipChange(vehicule.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Véhicule introuvable."));
+        if (ficheAtelierRepository.existsOpenForVehicule(vehicule.getId())) {
+            throw new BadRequestException("Ce véhicule a déjà une fiche atelier ouverte.");
+        }
         if (rendezvousRepository.existsByVehiculeIdAndStatut(vehicule.getId(), RendezVousStatus.EN_ATTENTE)) {
             throw new BadRequestException("Ce véhicule a déjà un rendez-vous en attente");
         }
@@ -145,8 +152,7 @@ public class RendezVousServiceImpl implements RendezVousService {
             throw new BadRequestException("Ce véhicule a déjà un rendez-vous confirmé à venir");
         }
         if (ordreReparationService.existsByVehiculeIdAndStatutNotIn(vehicule.getId(),
-                List.of(StatutOrdreReparation.FACTURATION,
-                        StatutOrdreReparation.PRET_A_LIVRER, StatutOrdreReparation.LIVRE))) {
+                List.of(StatutOrdreReparation.LIVRE))) {
             throw new BadRequestException("Ce véhicule est actuellement en cours d'intervention/réparation");
         }
     }

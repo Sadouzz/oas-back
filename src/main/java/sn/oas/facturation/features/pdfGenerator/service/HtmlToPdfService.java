@@ -57,6 +57,10 @@ public class HtmlToPdfService {
     public byte[] genererHtmlEnPdf(String htmlContent, String documentType, Map<String, String> tokens, String layoutKey) {
         String templateHtml = templateService.renderIfConfigured(documentType, layoutKey, tokens);
         if (templateHtml != null) return genererHtmlEnPdf(templateHtml);
+        return genererHtmlEnPdfAvecPresentation(htmlContent, layoutKey);
+    }
+
+    public byte[] genererHtmlEnPdfAvecPresentation(String htmlContent, String layoutKey) {
         String content = "SANS_ENTETE".equalsIgnoreCase(layoutKey) ? htmlContent : addBranding(htmlContent);
         return genererHtmlEnPdf(content);
     }

@@ -1,6 +1,7 @@
 package sn.oas.facturation.features.ordreTravail.controller;
 
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.multipart.MultipartFile;
 import sn.oas.facturation.features.ordreTravail.data.enums.TypeDocumentOt;
 import sn.oas.facturation.features.ordreTravail.dto.DocumentOrdreTravailRequestDto;
@@ -27,6 +28,7 @@ import sn.oas.facturation.features.ordreTravail.dto.OrdreTravailResponseDto;
 import sn.oas.facturation.features.ordreTravail.dto.responses.*;
 import sn.oas.facturation.features.ordreTravail.dto.steps.*;
 import sn.oas.facturation.features.ordreTravail.service.OrdreTravailService;
+import sn.oas.facturation.features.ordreTravail.service.OrdreTravailRecapitulatifPdfService;
 
 import java.util.List;
 
@@ -40,6 +42,7 @@ import sn.oas.facturation.shared.exception.ResourceNotFoundException;
 public class OrdreTravailController {
 
     private final OrdreTravailService ordreTravailService;
+    private final OrdreTravailRecapitulatifPdfService recapitulatifPdfService;
 
     @Operation(summary = "Créer un ordre de travail")
     @ApiResponses({
@@ -171,6 +174,18 @@ public class OrdreTravailController {
     @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
     public ResponseEntity<StepRecapitulatifResponseDto> getStepRecapitulatif(@PathVariable Long id) {
         return ResponseEntity.ok(ordreTravailService.getStepRecapitulatif(id));
+    }
+
+    @Operation(summary = "Visualiser la fiche récapitulative de l'ordre de travail au format PDF")
+    @GetMapping(value = "/{id}/fiche-recapitulative/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("@garageAccess.allowed('WORK_ORDER_READ')")
+    public ResponseEntity<byte[]> getFicheRecapitulativePdf(@PathVariable Long id,
+            @RequestParam(defaultValue = "AVEC_ENTETE") String layoutKey,
+            @RequestParam(defaultValue = "SANS_PRIX") String prixMode) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=fiche-ot-" + id + ".pdf")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(recapitulatifPdfService.generer(id, layoutKey, prixMode));
     }
 
     @Operation(summary = "Obtenir l'étape Bon de Sortie (Step 2)")

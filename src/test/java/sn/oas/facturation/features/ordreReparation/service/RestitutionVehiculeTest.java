@@ -19,6 +19,9 @@ import sn.oas.facturation.features.ordreReparation.data.entity.OrdreReparation;
 import sn.oas.facturation.features.ordreReparation.data.enums.StatutOrdreReparation;
 import sn.oas.facturation.features.ordreReparation.repository.OrdreReparationRepository;
 import sn.oas.facturation.features.bonDeLivraison.repository.BonDeLivraisonRepository;
+import sn.oas.facturation.features.bonDeLivraison.data.entity.BonDeLivraison;
+import sn.oas.facturation.features.noteDePrix.data.entity.NoteDePrix;
+import sn.oas.facturation.features.noteDePrix.repository.NoteDePrixRepository;
 import sn.oas.facturation.features.facture.repository.FactureRepository;
 import sn.oas.facturation.features.facture.data.entity.Facture;
 import sn.oas.facturation.features.ordreReparation.dto.steps.StepLivraisonDto;
@@ -38,6 +41,7 @@ class RestitutionVehiculeTest {
     @Mock FicheAtelierRepository ficheRepository;
     @Mock BonDeLivraisonRepository bonDeLivraisonRepository;
     @Mock FactureRepository factureRepository;
+    @Mock NoteDePrixRepository noteDePrixRepository;
     @Mock DiagnosticRepository diagnosticRepository;
     @Mock RemarqueDiagnosticRepository remarqueDiagnosticRepository;
     @Mock PieceJointeDiagnosticRepository pieceJointeDiagnosticRepository;
@@ -178,6 +182,21 @@ class RestitutionVehiculeTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.restituerVehicule(13L, SIGNATURE, 1));
         verify(ordreRepository, never()).save(any());
+    }
+
+    @Test
+    void livraisonAutoriseeAvecNoteDePrixDuBonEtDeLOrdre() {
+        OrdreReparation ordre = OrdreReparation.builder().id(16L)
+                .statut(StatutOrdreReparation.FACTURATION).build();
+        BonDeLivraison bl = BonDeLivraison.builder().id(17L).ordreReparation(ordre).build();
+        NoteDePrix note = NoteDePrix.builder().ordreReparation(ordre).bonDeLivraison(bl).build();
+        when(ordreRepository.findByIdForRestitution(16L)).thenReturn(Optional.of(ordre));
+        when(bonDeLivraisonRepository.existsByOrdreReparationId(16L)).thenReturn(true);
+        when(bonDeLivraisonRepository.findByOrdreReparationId(16L)).thenReturn(Optional.of(bl));
+        when(noteDePrixRepository.findByBonDeLivraisonId(17L)).thenReturn(Optional.of(note));
+        when(ordreRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals(StatutOrdreReparation.LIVRE, service.restituerVehicule(16L, SIGNATURE, 1).getStatut());
     }
 
     private void autoriserLivraison(Long ordreId) {

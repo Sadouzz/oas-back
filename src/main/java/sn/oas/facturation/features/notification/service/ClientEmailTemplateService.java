@@ -106,7 +106,8 @@ public class ClientEmailTemplateService {
         );
     }
 
-    public String proformaAvecDecision(String prenom, String numero, String acceptUrl, String rejectUrl) {
+    public String proformaAvecDecision(String prenom, String numero, String acceptUrl, String rejectUrl,
+            String informationComplementaire) {
         String actions = """
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 8px;border-collapse:collapse">
                   <tr>
@@ -121,11 +122,21 @@ public class ClientEmailTemplateService {
                 </table>
                 """.replace("{{ACCEPT_URL}}", escape(acceptUrl)).replace("{{REJECT_URL}}", escape(rejectUrl));
 
-        return renderConfigured(
-                ClientEmailTemplateDefaults.CODE_PROFORMA_AVEC_DECISION,
+        ClientEmailTemplateConfig tpl = resolveTemplate(ClientEmailTemplateDefaults.CODE_PROFORMA_AVEC_DECISION);
+        Map<String, String> vars = Map.of("prenom", nz(prenom), "numero", nz(numero));
+        String footer = ClientEmailTemplateDefaults.applyPlaceholders(tpl.getFooterNote(), vars);
+        if (hasText(informationComplementaire)) {
+            footer = (footer.isBlank() ? "" : footer + " ") + informationComplementaire;
+        }
+        return render(
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getEyebrow(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getIntro(), vars),
                 prenom,
                 List.of(new Detail("Référence du proforma", numero)),
-                Map.of("prenom", nz(prenom), "numero", nz(numero)),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionTitle(), vars),
+                ClientEmailTemplateDefaults.applyPlaceholders(tpl.getSectionBody(), vars),
+                footer,
                 actions
         );
     }

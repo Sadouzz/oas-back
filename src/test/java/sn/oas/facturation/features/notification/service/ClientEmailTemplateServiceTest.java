@@ -71,4 +71,17 @@ class ClientEmailTemplateServiceTest {
         assertTrue(def.contains("en HT"));
         assertTrue(def.contains("1 %"));
     }
+
+    @Test
+    void emailProformaAvecDecisionGardeLesActionsEtLaNoticeFiscale() {
+        String html = new ClientEmailTemplateService().proformaAvecDecision(
+                "Awa", "PF-7", "https://oas-senegal.com/accepter?token=abc",
+                "https://oas-senegal.com/refuser?token=def", "Information sur le timbre fiscal.");
+
+        assertTrue(html.contains("Accepter le proforma"));
+        assertTrue(html.contains("Refuser le proforma"));
+        assertTrue(html.contains("https://oas-senegal.com/accepter?token=abc"));
+        assertTrue(html.contains("https://oas-senegal.com/refuser?token=def"));
+        assertTrue(html.contains("Information sur le timbre fiscal."));
+    }
 }

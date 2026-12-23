@@ -257,6 +257,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                 if (Boolean.TRUE.equals(mo.getIsArchived())) {
                     throw new IllegalArgumentException("Cette main-d'œuvre est archivée");
                 }
+                BigDecimal tauxRemise = tauxRemiseMainDoeuvre(bon, mo, moReq);
                 if (ot != null && proformaAssocie != null
                         && proformaAssocie.getLignesFacturationMainDoeuvres() != null
                         && proformaAssocie.getLignesFacturationMainDoeuvres().stream()
@@ -272,10 +273,6 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                 }
                 String designation = moReq.designation() != null && !moReq.designation().isBlank()
                         ? moReq.designation().trim() : mo.getDescription();
-                BigDecimal tauxRemise = moReq.getEffectiveRemise() != null
-                        ? BigDecimal.valueOf(moReq.getEffectiveRemise())
-                        : BigDecimal.ZERO;
-
                 LigneBonDeSortieMainDoeuvre ligneMo = LigneBonDeSortieMainDoeuvre.builder()
                         .bonDeSortie(bon)
                         .mainDoeuvre(mo)
@@ -293,17 +290,17 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
 
         if (ot != null && proformaAssocie != null
                 && proformaAssocie.getLignesFacturationMainDoeuvres() != null) {
-            java.util.Set<Long> mainDoeuvresDejaAjoutees = new java.util.HashSet<>();
+            java.util.Set<Long> lignesSourceDejaAjoutees = new java.util.HashSet<>();
             for (LigneBonDeSortieMainDoeuvre ligne : bon.getLignesBonDeSortieMainDoeuvres()) {
-                if (ligne.getMainDoeuvre() != null) mainDoeuvresDejaAjoutees.add(ligne.getMainDoeuvre().getId());
+                if (ligne.getProformaLineId() != null) lignesSourceDejaAjoutees.add(ligne.getProformaLineId());
             }
             for (LigneBonDeSortieMainDoeuvre ligne : nouvellesLignesMainDoeuvres) {
-                if (ligne.getMainDoeuvre() != null) mainDoeuvresDejaAjoutees.add(ligne.getMainDoeuvre().getId());
+                if (ligne.getProformaLineId() != null) lignesSourceDejaAjoutees.add(ligne.getProformaLineId());
             }
             for (var source : proformaAssocie.getLignesFacturationMainDoeuvres()) {
                 MainDoeuvre mainDoeuvre = source.getMainDoeuvre();
                 if (mainDoeuvre == null || mainDoeuvre.getId() == null
-                        || mainDoeuvresDejaAjoutees.contains(mainDoeuvre.getId())) continue;
+                        || lignesSourceDejaAjoutees.contains(source.getId())) continue;
                 if (Boolean.TRUE.equals(mainDoeuvre.getIsArchived())) {
                     throw new IllegalArgumentException("Une main-d'œuvre du proforma est archivée et ne peut pas être ajoutée au bon de sortie.");
                 }
@@ -318,7 +315,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                         .build();
                 bon.addLigneMainDoeuvre(ligneMo);
                 nouvellesLignesMainDoeuvres.add(ligneMo);
-                mainDoeuvresDejaAjoutees.add(mainDoeuvre.getId());
+                lignesSourceDejaAjoutees.add(source.getId());
             }
         }
 
@@ -672,9 +669,7 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
                 }
                 String designation = moReq.designation() != null && !moReq.designation().isBlank()
                         ? moReq.designation().trim() : mo.getDescription();
-                BigDecimal tauxRemise = moReq.getEffectiveRemise() != null
-                        ? BigDecimal.valueOf(moReq.getEffectiveRemise())
-                        : BigDecimal.ZERO;
+                BigDecimal tauxRemise = tauxRemiseMainDoeuvre(bon, mo, moReq);
 
                 LigneBonDeSortieMainDoeuvre ligneMo = LigneBonDeSortieMainDoeuvre.builder()
                         .bonDeSortie(bon)
@@ -1285,6 +1280,26 @@ public class BonDeSortieServiceImpl implements BonDeSortieService {
         bon.setTvaApplicable(false);
         bon.setMontantTVA(BigDecimal.ZERO);
         bon.setMontantTTC(montantHT);
+    }
+
+    BigDecimal tauxRemiseMainDoeuvre(BonDeSortie bon, MainDoeuvre mo, LigneMainDoeuvreRequest request) {
+        if (request.proformaLineId() != null) {
+            Proforma proforma = proformaLiee(bon);
+            if (!proformaValideePourBS(proforma) || proforma.getLignesFacturationMainDoeuvres() == null) {
+                throw new IllegalArgumentException("Le proforma source du bon de sortie est introuvable ou non accepté.");
+            }
+            var source = proforma.getLignesFacturationMainDoeuvres().stream()
+                    .filter(l -> request.proformaLineId().equals(l.getId())
+                            && l.getMainDoeuvre() != null && mo.getId().equals(l.getMainDoeuvre().getId()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("La main-d’œuvre sélectionnée ne correspond pas à la ligne du proforma."));
+            return source.getTauxRemise() == null ? BigDecimal.ZERO : source.getTauxRemise();
+        }
+        double taux = request.getEffectiveRemise();
+        if (!Double.isFinite(taux) || taux < 0 || taux > 100) {
+            throw new IllegalArgumentException("La remise doit être comprise entre 0 et 100 %.");
+        }
+        return BigDecimal.valueOf(taux);
     }
 
     private Long resoudreLigneProformaSource(BonDeSortie bon, PieceDetache piece, String designation, Long proformaLineId) {

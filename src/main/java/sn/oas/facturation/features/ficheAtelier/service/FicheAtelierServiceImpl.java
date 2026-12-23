@@ -71,7 +71,7 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Client non trouvé avec l'id : " + request.getClientId()));
 
-        Vehicule vehicule = vehiculeRepository.findById(request.getVehiculeId())
+        Vehicule vehicule = vehiculeRepository.findByIdForOwnershipChange(request.getVehiculeId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Véhicule non trouvé avec l'id : " + request.getVehiculeId()));
         if (vehicule.getClient() == null || !client.getId().equals(vehicule.getClient().getId())) {
