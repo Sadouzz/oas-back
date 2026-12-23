@@ -29,6 +29,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import sn.oas.facturation.shared.documentNumber.DocumentNumberGeneratorService;
@@ -63,6 +64,7 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
         if (!Boolean.TRUE.equals(request.getConditionsAcceptees())) {
             throw new BadRequestException("L'acceptation des conditions générales est obligatoire.");
         }
+        verifierChampsObligatoires(request);
         verifierSignature(request.getSignatureReceptionnaireBase64());
         verifierSignature(request.getSignatureBase64());
         Client client = clientRepository.findByIdForUpdate(request.getClientId())
@@ -159,6 +161,7 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
 
         FicheAtelier saved = ficheAtelierRepository.save(fiche);
         ficheAtelierRepository.flush();
+        reporterKilometrage(vehicule, request.getKilometrage());
         // Le PDF figé de la fiche (avec signatures) est généré après la validation, hors du fil
         // de la requête : voir FicheAtelierEnvoiService.apresCreation.
         if (rendezVous != null) {
@@ -175,6 +178,26 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
         eventPublisher.publishEvent(new FicheAtelierCreee(saved.getId()));
                 
         return saved;
+    }
+
+    /** Contrôle à la création seulement : les anciennes fiches incomplètes restent modifiables. */
+    private static void verifierChampsObligatoires(FicheAtelierRequest request) {
+        if (request.getNomChauffeur() == null || request.getNomChauffeur().isBlank()) {
+            throw new BadRequestException("Le nom du chauffeur est obligatoire.");
+        }
+        if (request.getTelephoneChauffeur() == null || request.getTelephoneChauffeur().isBlank()) {
+            throw new BadRequestException("Le numéro de téléphone du chauffeur est obligatoire.");
+        }
+        if (request.getKilometrage() == null || request.getKilometrage() <= 0) {
+            throw new BadRequestException("Le kilométrage est obligatoire et doit être supérieur à 0.");
+        }
+    }
+
+    /** Le relevé de la fiche atelier devient le kilométrage courant du véhicule. */
+    private void reporterKilometrage(Vehicule vehicule, Integer kilometrage) {
+        if (kilometrage == null || kilometrage <= 0) return;
+        vehicule.setKilometrage(kilometrage.doubleValue());
+        vehiculeRepository.save(vehicule);
     }
 
     private static void verifierSignature(String signature) {
@@ -194,7 +217,13 @@ public class FicheAtelierServiceImpl implements FicheAtelierService {
         fiche.setNomChauffeur(request.getNomChauffeur());
         fiche.setTelephoneChauffeur(request.getTelephoneChauffeur());
         fiche.setNiveauEssence(request.getNiveauEssence());
+        boolean kilometrageModifie = !Objects.equals(fiche.getKilometrage(), request.getKilometrage());
         fiche.setKilometrage(request.getKilometrage());
+        // Corriger une ancienne fiche ne doit pas faire reculer le compteur du véhicule.
+        if (kilometrageModifie && fiche.getVehicule() != null
+                && !ficheAtelierRepository.existsByVehiculeIdAndIdGreaterThan(fiche.getVehicule().getId(), id)) {
+            reporterKilometrage(fiche.getVehicule(), request.getKilometrage());
+        }
         fiche.setDesignationTravaux(request.getDesignationTravaux());
         if (request.getLignesReception() != null) {
             fiche.setLignesReception(request.getLignesReception());
